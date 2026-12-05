@@ -17,6 +17,7 @@ export interface QueryResult {
   rows: SqlResultRow[];
   executionMs: number;
   rowCount?: number;
+  truncated?: boolean;
   command?: string;
 }
 

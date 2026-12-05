@@ -271,6 +271,7 @@ export interface ExecuteQueryResult {
   columns: string[];
   rows: Array<Record<string, unknown>>;
   rowCount: number;
+  truncated?: boolean;
   executionMs: number;
   command?: string;
 }

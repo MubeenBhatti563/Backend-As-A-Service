@@ -586,18 +586,31 @@ describe('DatabaseService', () => {
       schemaName: 'tenant_abc',
     });
 
+    prisma.$queryRawUnsafe.mockResolvedValue([
+      { rolname: 'role_proj_abc', rolsuper: false },
+    ]);
+
+    const executeCalls: string[] = [];
+    const queryCalls: string[] = [];
+
     // Mock transaction execution
     prisma.$transaction.mockImplementation(async (cb: (tx: any) => Promise<any>) => {
       const mockTx = {
-        $executeRawUnsafe: jest.fn().mockResolvedValue(1),
-        $queryRawUnsafe: jest.fn().mockResolvedValue([
-          { id: 'uuid-1', title: 'First Post', views: 100n },
-        ]),
+        $executeRawUnsafe: jest.fn().mockImplementation((sql: string) => {
+          executeCalls.push(sql);
+          return Promise.resolve(1);
+        }),
+        $queryRawUnsafe: jest.fn().mockImplementation((sql: string) => {
+          queryCalls.push(sql);
+          return Promise.resolve([
+            { id: 'uuid-1', title: 'First Post', views: 100n },
+          ]);
+        }),
       };
       return cb(mockTx);
     });
 
-    // 1. SELECT query
+    // 1. SELECT query verifies tenant role + isolated search_path (no public)
     const selectRes = await service.executeQuery('project-1', 'user-1', 'SELECT * FROM posts');
     expect(selectRes.columns).toEqual(['id', 'title', 'views']);
     expect(selectRes.rows).toEqual([
@@ -605,10 +618,50 @@ describe('DatabaseService', () => {
     ]);
     expect(selectRes.rowCount).toBe(1);
     expect(selectRes.executionMs).toBeGreaterThanOrEqual(0);
+    expect(executeCalls).toContain('SET LOCAL ROLE "role_proj_abc"');
+    expect(executeCalls).toContain('SET LOCAL search_path = "tenant_abc"');
 
-    // 2. Restricted statement rejected
+    // 2. Leading comments still route SELECT to $queryRawUnsafe
+    queryCalls.length = 0;
+    const commentedSelect = await service.executeQuery(
+      'project-1',
+      'user-1',
+      '-- fetch posts\n/* multi\nline */ SELECT * FROM posts;',
+    );
+    expect(queryCalls).toHaveLength(1);
+    expect(commentedSelect.rows).toHaveLength(1);
+
+    // 3. String literals containing RETURNING do not break command execution
+    const insertRes = await service.executeQuery(
+      'project-1',
+      'user-1',
+      "-- log insert\nINSERT INTO logs (msg) VALUES ('user returning home');",
+    );
+    expect(insertRes.command).toBe('INSERT');
+    expect(insertRes.rowCount).toBe(1);
+
+    // 4. Truncation flag set when rows exceed 500
+    prisma.$transaction.mockImplementationOnce(async (cb: (tx: any) => Promise<any>) => {
+      const manyRows = Array.from({ length: 505 }, (_, i) => ({ id: i }));
+      return cb({
+        $executeRawUnsafe: jest.fn().mockResolvedValue(1),
+        $queryRawUnsafe: jest.fn().mockResolvedValue(manyRows),
+      });
+    });
+    const truncatedRes = await service.executeQuery('project-1', 'user-1', 'SELECT id FROM logs');
+    expect(truncatedRes.rows).toHaveLength(500);
+    expect(truncatedRes.rowCount).toBe(505);
+    expect(truncatedRes.truncated).toBe(true);
+
+    // 5. Restricted statements (including comment-evasion & role escape) rejected
     await expect(
       service.executeQuery('project-1', 'user-1', 'DROP DATABASE postgres'),
+    ).rejects.toThrow('Restricted statement detected');
+    await expect(
+      service.executeQuery('project-1', 'user-1', 'DROP/* bypass */DATABASE postgres'),
+    ).rejects.toThrow('Restricted statement detected');
+    await expect(
+      service.executeQuery('project-1', 'user-1', 'RESET ROLE'),
     ).rejects.toThrow('Restricted statement detected');
   });
 });

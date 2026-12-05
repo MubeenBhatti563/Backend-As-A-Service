@@ -82,7 +82,9 @@ export function QueryResultsPanel({ result, executing = false, error = null }: P
               >
                 {result.command
                   ? `${result.command} completed (${count} ${count === 1 ? "row" : "rows"} affected)`
-                  : `${count} ${count === 1 ? "row" : "rows"} returned`}
+                  : result.truncated
+                    ? `Showing first ${result.rows.length.toLocaleString("en-US")} of ${count.toLocaleString("en-US")} rows returned`
+                    : `${count} ${count === 1 ? "row" : "rows"} returned`}
               </Typography>
             </Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "text.disabled" }}>

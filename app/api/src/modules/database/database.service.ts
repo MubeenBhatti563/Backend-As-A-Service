@@ -110,6 +110,128 @@ function cellKind(type: string, name: string) {
   return name === 'name' || name === 'email' ? 'primary' : 'secondary';
 }
 
+const SQL_RESULT_ROW_LIMIT = 500;
+
+const RESTRICTED_SQL_PATTERNS = [
+  /\bALTER\s+SYSTEM\b/i,
+  /\bDROP\s+DATABASE\b/i,
+  /\bCREATE\s+DATABASE\b/i,
+  /\bCOPY\b.*\bPROGRAM\b/is,
+  /\bpg_read_(?:binary_)?file\b/i,
+  /\bpg_write_file\b/i,
+  /\bpg_ls_dir\b/i,
+  /\bpg_stat_file\b/i,
+  /\bpg_terminate_backend\b/i,
+  /\bpg_cancel_backend\b/i,
+  /\bpg_reload_conf\b/i,
+  /\blo_(?:import|export)\b/i,
+  /\bdblink(?:_exec|_connect|_send_query)?\b/i,
+  /\bRESET\s+ROLE\b/i,
+  /\bSET\s+(?:LOCAL\s+|SESSION\s+)?(?:ROLE|SESSION\s+AUTHORIZATION)\b/i,
+];
+
+function analyzeSqlStatement(sql: string): {
+  withoutComments: string;
+  withoutCommentsOrStrings: string;
+} {
+  let withoutComments = '';
+  let withoutCommentsOrStrings = '';
+  let i = 0;
+
+  while (i < sql.length) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+
+    // Line comment: -- ... \n
+    if (ch === '-' && next === '-') {
+      i += 2;
+      while (i < sql.length && sql[i] !== '\n') i += 1;
+      withoutComments += ' ';
+      withoutCommentsOrStrings += ' ';
+      continue;
+    }
+
+    // Block comment (supports nesting): /* ... */
+    if (ch === '/' && next === '*') {
+      let depth = 1;
+      i += 2;
+      while (i < sql.length && depth > 0) {
+        if (sql[i] === '/' && sql[i + 1] === '*') {
+          depth += 1;
+          i += 2;
+        } else if (sql[i] === '*' && sql[i + 1] === '/') {
+          depth -= 1;
+          i += 2;
+        } else {
+          i += 1;
+        }
+      }
+      withoutComments += ' ';
+      withoutCommentsOrStrings += ' ';
+      continue;
+    }
+
+    // Single-quoted string literal
+    if (ch === "'") {
+      let literal = "'";
+      i += 1;
+      while (i < sql.length) {
+        literal += sql[i];
+        if (sql[i] === "'" && sql[i + 1] === "'") {
+          literal += sql[i + 1];
+          i += 2;
+        } else if (sql[i] === "'") {
+          i += 1;
+          break;
+        } else {
+          i += 1;
+        }
+      }
+      withoutComments += literal;
+      withoutCommentsOrStrings += ' ';
+      continue;
+    }
+
+    // Dollar-quoted string literal: $tag$...$tag$
+    if (ch === '$') {
+      const tagMatch = /^\$[a-zA-Z_0-9]*\$/.exec(sql.slice(i));
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const closeIndex = sql.indexOf(tag, i + tag.length);
+        if (closeIndex !== -1) {
+          const endIndex = closeIndex + tag.length;
+          withoutComments += sql.slice(i, endIndex);
+          withoutCommentsOrStrings += ' ';
+          i = endIndex;
+          continue;
+        }
+      }
+    }
+
+    withoutComments += ch;
+    withoutCommentsOrStrings += ch;
+    i += 1;
+  }
+
+  return { withoutComments, withoutCommentsOrStrings };
+}
+
+function isRowReturningSql(
+  withoutComments: string,
+  withoutCommentsOrStrings: string,
+): boolean {
+  const head = withoutComments.replace(/^[\s(]+/, '');
+  if (/^(SELECT|WITH|EXPLAIN|SHOW|VALUES|TABLE)\b/i.test(head)) {
+    return true;
+  }
+  return /\bRETURNING\b/i.test(withoutCommentsOrStrings);
+}
+
+function extractSqlCommandName(withoutComments: string): string {
+  const match = /^[a-zA-Z_]+/.exec(withoutComments.trimStart());
+  return match ? match[0].toUpperCase() : 'STATEMENT';
+}
+
 @Injectable()
 export class DatabaseService {
   constructor(private readonly prisma: PrismaService) {}
@@ -1955,34 +2077,56 @@ export class DatabaseService {
       throw new BadRequestException('SQL query cannot be empty');
     }
 
-    const DANGEROUS_PATTERNS = [
-      /\bALTER\s+SYSTEM\b/i,
-      /\bDROP\s+DATABASE\b/i,
-      /\bCREATE\s+DATABASE\b/i,
-      /\bCOPY\s+.*\bPROGRAM\b/i,
-      /\bpg_read_file\b/i,
-      /\bpg_write_file\b/i,
-    ];
-    for (const pattern of DANGEROUS_PATTERNS) {
-      if (pattern.test(trimmed)) {
+    const { withoutComments, withoutCommentsOrStrings } =
+      analyzeSqlStatement(trimmed);
+
+    if (!withoutComments.trim()) {
+      throw new BadRequestException('SQL query cannot be empty');
+    }
+
+    for (const pattern of RESTRICTED_SQL_PATTERNS) {
+      if (pattern.test(withoutCommentsOrStrings)) {
         throw new BadRequestException('Restricted statement detected');
       }
     }
 
     const project = await this.getProject(projectId, userId);
+
+    const roleRows = await this.prisma.$queryRawUnsafe<
+      Array<{ rolname?: unknown; rolsuper?: unknown }>
+    >(
+      `SELECT r.rolname, r.rolsuper
+       FROM pg_namespace n
+       JOIN pg_roles r ON r.oid = n.nspowner
+       WHERE n.nspname = $1`,
+      project.schemaName,
+    );
+    const roleRow = Array.isArray(roleRows) ? roleRows[0] : undefined;
+    const tenantRole =
+      typeof roleRow?.rolname === 'string' &&
+      roleRow.rolsuper !== true &&
+      IDENTIFIER.test(roleRow.rolname)
+        ? roleRow.rolname
+        : null;
+
     const start = performance.now();
 
     try {
-      const isSelectOrRead =
-        /^(SELECT|WITH|EXPLAIN|SHOW|VALUES)\b/i.test(trimmed);
+      const returnsRows = isRowReturningSql(
+        withoutComments,
+        withoutCommentsOrStrings,
+      );
 
       const rawResult = await this.prisma.$transaction(async (tx) => {
+        if (tenantRole) {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE ${quote(tenantRole)}`);
+        }
         await tx.$executeRawUnsafe(
-          `SET LOCAL search_path = ${quote(project.schemaName)}, public`,
+          `SET LOCAL search_path = ${quote(project.schemaName)}`,
         );
         await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '15s'`);
 
-        if (isSelectOrRead || /\bRETURNING\b/i.test(trimmed)) {
+        if (returnsRows) {
           return await tx.$queryRawUnsafe<Array<Record<string, unknown>>>(
             trimmed,
           );
@@ -2000,8 +2144,7 @@ export class DatabaseService {
         '__command' in rawResult
       ) {
         const count = (rawResult as { affectedCount: number }).affectedCount;
-        const firstWord =
-          trimmed.split(/\s+/)[0]?.toUpperCase() ?? 'STATEMENT';
+        const firstWord = extractSqlCommandName(withoutComments);
         return {
           columns: ['status'],
           rows: [
@@ -2016,21 +2159,24 @@ export class DatabaseService {
       }
 
       const rowsList = Array.isArray(rawResult) ? rawResult : [];
-      const serializedRows = rowsList.slice(0, 500).map((row) => {
-        const out: Record<string, unknown> = {};
-        for (const [key, val] of Object.entries(row)) {
-          if (typeof val === 'bigint') {
-            out[key] = val.toString();
-          } else if (val instanceof Date) {
-            out[key] = val.toISOString();
-          } else if (Buffer.isBuffer(val)) {
-            out[key] = `\\x${val.toString('hex')}`;
-          } else {
-            out[key] = val;
+      const truncated = rowsList.length > SQL_RESULT_ROW_LIMIT;
+      const serializedRows = rowsList
+        .slice(0, SQL_RESULT_ROW_LIMIT)
+        .map((row) => {
+          const out: Record<string, unknown> = {};
+          for (const [key, val] of Object.entries(row)) {
+            if (typeof val === 'bigint') {
+              out[key] = val.toString();
+            } else if (val instanceof Date) {
+              out[key] = val.toISOString();
+            } else if (Buffer.isBuffer(val)) {
+              out[key] = `\\x${val.toString('hex')}`;
+            } else {
+              out[key] = val;
+            }
           }
-        }
-        return out;
-      });
+          return out;
+        });
 
       const columnSet = new Set<string>();
       for (const row of serializedRows) {
@@ -2042,6 +2188,7 @@ export class DatabaseService {
         columns,
         rows: serializedRows,
         rowCount: rowsList.length,
+        ...(truncated ? { truncated: true } : {}),
         executionMs,
       };
     } catch (err: unknown) {

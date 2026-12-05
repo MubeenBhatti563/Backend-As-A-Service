@@ -23,6 +23,7 @@ describe('DatabaseController', () => {
     getTableIndexes: jest.fn(),
     createTableIndex: jest.fn(),
     dropTableIndex: jest.fn(),
+    executeQuery: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -305,6 +306,20 @@ describe('DatabaseController', () => {
       'user-1',
       'posts',
       'posts_title_idx',
+    );
+  });
+
+  it('delegates executeQuery requests with project, SQL payload, and caller identity', async () => {
+    const result = { columns: ['id'], rows: [{ id: '1' }], rowCount: 1, executionMs: 3 };
+    databaseService.executeQuery.mockResolvedValue(result);
+
+    await expect(
+      controller.executeQuery('project-1', { sql: 'SELECT 1 AS id' } as never, 'user-1'),
+    ).resolves.toBe(result);
+    expect(databaseService.executeQuery).toHaveBeenCalledWith(
+      'project-1',
+      'user-1',
+      'SELECT 1 AS id',
     );
   });
 });

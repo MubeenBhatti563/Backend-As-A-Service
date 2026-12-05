@@ -27,21 +27,30 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
 
   // Load persisted history from localStorage on client mount
   useEffect(() => {
+    let active = true;
+    let timerId: number | undefined;
     try {
       const stored = localStorage.getItem(`baas_sql_history_${projectId}`);
       if (stored) {
         const parsed = JSON.parse(stored) as QueryHistoryItem[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setTimeout(() => {
+          timerId = window.setTimeout(() => {
+            if (!active) return;
             setHistory(parsed);
-            setActiveId(parsed[0]?.id ?? null);
+            setActiveId(
+              parsed.find((item) => item.sql === data.initialQuery)?.id ?? null,
+            );
           }, 0);
         }
       }
     } catch {
       // Ignore localStorage read errors
     }
-  }, [projectId]);
+    return () => {
+      active = false;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
+  }, [data.initialQuery, projectId]);
 
   const persistHistory = (newItems: QueryHistoryItem[]) => {
     setHistory(newItems);
@@ -95,6 +104,7 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
         rows: data.rows,
         executionMs: data.executionMs,
         rowCount: data.rowCount,
+        truncated: data.truncated,
         command: data.command,
       });
 
@@ -173,7 +183,7 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
           <SqlCodeEditor
             value={query}
             onChange={setQuery}
-            schema="public"
+            schema={data.schema}
             onRun={run}
             tables={tables}
           />

@@ -199,6 +199,7 @@ export async function executeDatabaseQuery(
   const response = (await apiClient.post(
     `/project/${encodeURIComponent(projectId)}/database/query`,
     { sql },
+    { timeout: 25_000 },
   )) as unknown as ApiResponse<ExecuteQueryResult>;
   return response.data;
 }

@@ -82,6 +82,19 @@ export function SqlCodeEditor({
     tablesRef.current = tables;
   }, [tables]);
 
+  const schemaRef = useRef(schema);
+  useEffect(() => {
+    schemaRef.current = schema;
+  }, [schema]);
+
+  const completionDisposableRef = useRef<{ dispose: () => void } | null>(null);
+  useEffect(() => {
+    return () => {
+      completionDisposableRef.current?.dispose();
+      completionDisposableRef.current = null;
+    };
+  }, []);
+
   const handleEditorMount: OnMount = (editor, monaco) => {
     // 1. Define custom dark theme matching the BaaS UI palette
     monaco.editor.defineTheme("baas-dark", {
@@ -114,8 +127,9 @@ export function SqlCodeEditor({
       onRunRef.current?.();
     });
 
-    // 3. Register auto-completion provider for PostgreSQL
-    const disposable = monaco.languages.registerCompletionItemProvider("pgsql", {
+    // 3. Register auto-completion provider for PostgreSQL (dispose previous on remount)
+    completionDisposableRef.current?.dispose();
+    completionDisposableRef.current = monaco.languages.registerCompletionItemProvider("pgsql", {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       provideCompletionItems: (model: any, position: any) => {
         const word = model.getWordUntilPosition(position);
@@ -136,7 +150,7 @@ export function SqlCodeEditor({
             label: t.name,
             kind: monaco.languages.CompletionItemKind.Class,
             insertText: t.name,
-            detail: `Table (${schema})`,
+            detail: `Table (${schemaRef.current})`,
             range,
           });
 
@@ -165,10 +179,6 @@ export function SqlCodeEditor({
         return { suggestions };
       },
     });
-
-    return () => {
-      disposable.dispose();
-    };
   };
 
   return (

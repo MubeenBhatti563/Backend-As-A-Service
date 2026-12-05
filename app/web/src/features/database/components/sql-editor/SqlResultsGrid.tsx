@@ -61,12 +61,8 @@ export function SqlResultsGrid({
         <TableBody>
           {rows.length ? (
             rows.map((row, idx) => {
-              const rowKey =
-                typeof row.id === "string" || typeof row.id === "number"
-                  ? String(row.id)
-                  : `row-${idx}`;
               return (
-                <TableRow key={rowKey} hover sx={{ "&:last-child td": { borderBottom: 0 } }}>
+                <TableRow key={`row-${idx}`} hover sx={{ "&:last-child td": { borderBottom: 0 } }}>
                   {columns.map((column) => {
                     const rawVal = row[column.key];
                     const isNull = rawVal === null || rawVal === undefined;
