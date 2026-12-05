@@ -10,6 +10,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
   PayloadTooLargeException,
@@ -142,6 +143,12 @@ export class S3ObjectStore implements OnModuleInit, OnModuleDestroy {
       return Readable.from(result.Body as AsyncIterable<Uint8Array>);
     } catch (error) {
       if (error instanceof InternalServerErrorException) throw error;
+      const status = (error as { $metadata?: { httpStatusCode?: number } })
+        .$metadata?.httpStatusCode;
+      const name = (error as { name?: string }).name;
+      if (status === 404 || name === 'NoSuchKey' || name === 'NotFound') {
+        throw new NotFoundException('File not found');
+      }
       this.logger.error(
         'Object storage could not read the requested file',
         error instanceof Error ? error.stack : undefined,

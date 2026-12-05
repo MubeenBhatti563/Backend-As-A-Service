@@ -78,6 +78,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
           errors = resObj.errors;
         }
       }
+    } else if (
+      (exception as { code?: string })?.code === 'FST_REQ_FILE_TOO_LARGE'
+    ) {
+      statusCode = HttpStatus.PAYLOAD_TOO_LARGE;
+      error = 'Payload Too Large';
+      message = 'Files cannot exceed 50 MiB';
+    } else if (
+      [
+        'FST_FILES_LIMIT',
+        'FST_FIELDS_LIMIT',
+        'FST_PARTS_LIMIT',
+        'FST_INVALID_MULTIPART_CONTENT_TYPE',
+      ].includes((exception as { code?: string })?.code ?? '')
+    ) {
+      statusCode = HttpStatus.BAD_REQUEST;
+      error = 'Bad Request';
+      message =
+        exception instanceof Error && exception.message
+          ? exception.message
+          : 'Invalid multipart upload request';
     } else if ((exception as any)?.code?.startsWith?.('P')) {
       // Prisma Client Known Request Error handling
       const prismaError = exception as any;

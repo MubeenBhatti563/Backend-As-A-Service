@@ -53,6 +53,7 @@ export function StorageBrowserPage({
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<FileEntry | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cdnBaseUrl, setCdnBaseUrl] = useState<string | null>(null);
@@ -250,6 +251,58 @@ export function StorageBrowserPage({
     }
   }, [bucketId, deleteTarget, projectId]);
 
+  const visibleSelectedIds = selectedIds.filter((id) =>
+    entries.some((entry) => entry.id === id),
+  );
+
+  const deleteSelectedFiles = useCallback(async () => {
+    const targets = entries.filter((entry) => visibleSelectedIds.includes(entry.id));
+    if (targets.length === 0) return;
+
+    setDeleting(true);
+    setError("");
+    setNotice("");
+    const deletedIds: string[] = [];
+    let freedBytes = BigInt(0);
+
+    try {
+      for (const target of targets) {
+        await deleteStorageFile(projectId, bucketId, target.id);
+        deletedIds.push(target.id);
+        freedBytes += BigInt(target.sizeBytes);
+      }
+      setBulkDeleteOpen(false);
+      setNotice(
+        `Deleted ${deletedIds.length} ${deletedIds.length === 1 ? "file" : "files"}.`,
+      );
+    } catch (failure) {
+      setError(getErrorMessage(failure, "Could not delete all selected files."));
+    } finally {
+      if (deletedIds.length > 0) {
+        setEntries((current) =>
+          current.filter((entry) => !deletedIds.includes(entry.id)),
+        );
+        setSelectedIds((current) =>
+          current.filter((id) => !deletedIds.includes(id)),
+        );
+        setBucket((current) =>
+          current
+            ? {
+                ...current,
+                fileCount: Math.max(0, current.fileCount - deletedIds.length),
+                sizeBytes: (
+                  BigInt(current.sizeBytes) >= freedBytes
+                    ? BigInt(current.sizeBytes) - freedBytes
+                    : BigInt(0)
+                ).toString(),
+              }
+            : current,
+        );
+      }
+      setDeleting(false);
+    }
+  }, [bucketId, entries, projectId, visibleSelectedIds]);
+
   return (
     <Stack spacing={{ xs: 3, md: 4 }} useFlexGap sx={{ minWidth: 0 }}>
       {bucket && (
@@ -279,10 +332,50 @@ export function StorageBrowserPage({
         view={view}
         onViewChange={setView}
       />
+      {visibleSelectedIds.length > 0 && view === "list" && (
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            px: 3,
+            py: 1.5,
+            bgcolor: "background.elevated",
+            border: 1,
+            borderColor: "border.default",
+            borderRadius: 1.5,
+          }}
+        >
+          <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+            {visibleSelectedIds.length} {visibleSelectedIds.length === 1 ? "file" : "files"} selected
+          </Typography>
+          <Stack direction="row" spacing={1}>
+            <Button
+              size="small"
+              onClick={() => setSelectedIds([])}
+              disabled={deleting}
+              sx={{ textTransform: "none" }}
+            >
+              Clear selection
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              onClick={() => setBulkDeleteOpen(true)}
+              disabled={deleting}
+              sx={{ textTransform: "none" }}
+            >
+              Delete selected
+            </Button>
+          </Stack>
+        </Stack>
+      )}
       {view === "list" ? (
         <FilesTable
           entries={entries}
-          selectedIds={selectedIds.filter((id) => entries.some((entry) => entry.id === id))}
+          selectedIds={visibleSelectedIds}
           onToggle={toggle}
           onToggleAll={toggleAll}
           onDownload={(entry) => void download(entry)}
@@ -390,7 +483,10 @@ export function StorageBrowserPage({
             {uploading ? "Uploading file…" : "Choose a file to upload"}
           </Typography>
           <Typography sx={{ mt: 0.5, fontSize: 11, color: "text.secondary" }}>
-            Maximum file size: 50 MiB. Files are stored privately.
+            Maximum file size: 50 MiB.{" "}
+            {bucket?.access === "Public"
+              ? "Files in this bucket have public read URLs."
+              : "Files are stored privately."}
           </Typography>
         </Box>
       </ButtonBase>
@@ -411,6 +507,26 @@ export function StorageBrowserPage({
           <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button>
           <Button onClick={() => void deleteFile()} color="error" variant="contained" disabled={deleting}>
             {deleting ? "Deleting…" : "Delete file"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={bulkDeleteOpen}
+        onClose={() => !deleting && setBulkDeleteOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Delete {visibleSelectedIds.length} selected files?</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+            The selected {visibleSelectedIds.length === 1 ? "file" : "files"} will be permanently deleted from this bucket.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button onClick={() => setBulkDeleteOpen(false)} disabled={deleting}>Cancel</Button>
+          <Button onClick={() => void deleteSelectedFiles()} color="error" variant="contained" disabled={deleting}>
+            {deleting ? "Deleting…" : "Delete selected"}
           </Button>
         </DialogActions>
       </Dialog>

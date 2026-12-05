@@ -53,7 +53,7 @@ export function BrowserToolbar({
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder={`Search files in ${bucketName}`}
-          inputProps={{ "aria-label": `Search sample files in ${bucketName}` }}
+          inputProps={{ "aria-label": `Search files in ${bucketName}` }}
           sx={{ flex: 1, minWidth: 0, fontSize: 12 }}
         />
       </Box>
