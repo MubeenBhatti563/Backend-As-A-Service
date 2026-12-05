@@ -138,10 +138,10 @@ The interactive SQL Editor (`/dashboard/projects/[id]/database/sql-editor`) enab
 
 - **Editor Engine**: Powered by `@monaco-editor/react` (VS Code's editor core).
 - **Custom Theme (`baas-dark`)**: Styled to match `#090D16` input background with custom syntax highlighting tokens for SQL keywords, strings, identifiers, and comments.
-- **Schema-Aware Autocompletion**: Registers a PostgreSQL completion provider providing real-time suggestions for:
+- **Schema-Aware Autocompletion**: Registers a PostgreSQL completion provider (properly disposed on unmount to avoid duplicate providers) supplying real-time suggestions for:
   - Standard SQL keywords (`SELECT`, `JOIN`, `WHERE`, `GROUP BY`, etc.).
   - Project-specific table names (derived from the project overview).
-  - Project-specific column names and data types.
+  - Project-specific column names and data types (enriched from the schema relationship catalog).
 - **Execution Shortcuts**: `Cmd + Enter` (macOS) and `Ctrl + Enter` (Linux / Windows) immediately trigger execution without requiring a mouse click.
 - **Local Query History**: Successfully run or saved queries are persisted in `localStorage` under `baas_sql_history_${projectId}` for instant recall.
 
@@ -149,20 +149,22 @@ The interactive SQL Editor (`/dashboard/projects/[id]/database/sql-editor`) enab
 
 - **Endpoint**: `POST /api/v1/project/:id/database/query`
 - **Payload**: `{ sql: string }` (maximum 20,000 characters).
-- **Schema Isolation**: The query executes within a PostgreSQL transaction with:
+- **Tenant Role & Schema Isolation**: The query looks up the project schema's non-superuser owning role (`pg_namespace.nspowner`) and executes inside a PostgreSQL transaction with:
   ```sql
-  SET LOCAL search_path = quote(project.schemaName), public;
+  SET LOCAL ROLE quote(tenantRole);
+  SET LOCAL search_path = quote(project.schemaName);
   ```
-  This allows queries like `SELECT * FROM posts` to automatically resolve to the tenant's isolated schema without leaking other tenants' tables.
+  Omitting `public` from `search_path` and switching to the isolated tenant role ensures queries like `SELECT * FROM users` resolve strictly inside the tenant schema without exposing platform tables (`platform_users`, `projects`, `api_keys`, `sessions`) or other tenant schemas.
+- **Comment-Aware SQL Classification**: Leading line (`--`) and block (`/* ... */`) comments and quoted string literals are parsed before checking restricted patterns or deciding between row-returning execution (`$queryRawUnsafe`) and command execution (`$executeRawUnsafe`).
 - **Denial-of-Service & Lock Prevention**:
   ```sql
   SET LOCAL statement_timeout = '15s';
   ```
-  A strict 15-second cap prevents runaway Cartesian joins or locks from degrading database performance.
-- **Administrative Command Blacklist**: Reject destructive cluster-level commands before execution (`ALTER SYSTEM`, `DROP DATABASE`, `CREATE DATABASE`, `COPY ... PROGRAM`, `pg_read_file`, `pg_write_file`).
+  A strict 15-second cap prevents runaway Cartesian joins or locks from degrading database performance (client requests allow a 25-second HTTP timeout so PostgreSQL timeout errors surface cleanly).
+- **Administrative Command Blacklist**: Rejects cluster-level, filesystem, and role-escalation statements (including comment-evaded variants) before execution (`ALTER SYSTEM`, `DROP DATABASE`, `CREATE DATABASE`, `COPY ... PROGRAM`, `pg_read_file`, `pg_read_binary_file`, `pg_write_file`, `pg_ls_dir`, `pg_stat_file`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_reload_conf`, `lo_import`, `lo_export`, `dblink*`, `RESET ROLE`, `SET ROLE`, `SET SESSION AUTHORIZATION`).
 - **Safe Data Serialization**:
   - `BigInt` values are serialized to strings.
   - `Date` instances are formatted as ISO 8601 strings.
   - Binary buffers are formatted as hex strings (`\x...`).
-- **Performance Capping**: Result payloads are capped at 500 rows per query to preserve browser DOM rendering speed and avoid memory pressure.
+- **Performance Capping**: Result payloads are capped at 500 rows per query (returning `truncated: true` when total rows exceed 500) to preserve browser DOM rendering speed and avoid memory pressure.
 

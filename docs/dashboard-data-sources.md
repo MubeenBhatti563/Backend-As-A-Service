@@ -23,7 +23,7 @@ Mock fallbacks are not used in the dashboard.
 | Table relationships      | `GET /project/:id/database/tables/:name/relationships` | Directional incoming/outgoing foreign keys and sub-graph ER diagram for a single table.                                                                                                                  |
 | Table indexes            | `GET /project/:id/database/tables/:name/indexes`       | Indexes specific to a table, including index method, column list, and allocated size.                                                                                                                    |
 | Table RLS policies       | `GET /project/:id/database/tables/:name/policies`      | Row-Level Security status (`relrowsecurity`) and policies defined on the table (`pg_policies`).                                                                                                          |
-| SQL Workspace Query      | `POST /project/:id/database/query`                     | Executes SQL statement within tenant search_path with a 15-second statement timeout; returns column keys, rows (capped at 500), execution duration, and affected count.                                 |
+| SQL Workspace Query      | `POST /project/:id/database/query`                     | Executes SQL statement scoped to the tenant schema and owning tenant role (`SET LOCAL ROLE`, `SET LOCAL search_path`) with a 15-second statement timeout; returns column keys, rows (capped at 500 with `truncated` flag), execution duration, and affected count. |
 
 OAuth provider screens and payment checkout are
 intentionally not connected. No Stripe integration is configured. Billing
@@ -99,7 +99,7 @@ After updating the API, apply the schema migration with
 the authenticated project-owner session. Bucket names are unique per project;
 only empty buckets can be deleted. File uploads stream through the API, accept
 one file per request, and enforce a 50 MiB maximum. Downloads are streamed as
-attachments with `nosniff`; object-store credentials and keys are never sent
+attachments with `nosniff` (returning `404` if the underlying object key is missing); object-store credentials and keys are never sent
 to the browser. Objects use generated storage keys, while original filenames
 are stored only as metadata.
 
