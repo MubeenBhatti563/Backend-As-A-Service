@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Button, IconButton, Stack, Typography } from "@mui/material";
-import { Plus, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { CANVAS } from "../../constants";
 import { toolbarButtonSx } from "../sql-editor/toolbarStyles";
 
@@ -13,17 +13,26 @@ interface Props {
   onAddRelationship?: () => void;
 }
 
-const zoomButtonSx = { p: 0, borderRadius: "4px", color: "text.secondary" } as const;
+const zoomButtonSx = {
+  p: 0,
+  borderRadius: "4px",
+  color: "text.secondary",
+} as const;
 
 export function RelationshipsToolbar({
   zoomPercent,
   onZoomIn,
   onZoomOut,
   onAutoArrange,
-  onAddRelationship,
 }: Props) {
   return (
-    <Stack sx={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+    <Stack
+      sx={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+      }}
+    >
       <Box
         role="group"
         aria-label="Zoom"
@@ -45,7 +54,13 @@ export function RelationshipsToolbar({
         <Typography
           component="span"
           variant="code"
-          sx={{ minWidth: 29, textAlign: "center", fontSize: 12, lineHeight: "16px", color: "text.secondary" }}
+          sx={{
+            minWidth: 29,
+            textAlign: "center",
+            fontSize: 12,
+            lineHeight: "16px",
+            color: "text.secondary",
+          }}
         >
           {zoomPercent}%
         </Typography>
@@ -58,22 +73,13 @@ export function RelationshipsToolbar({
         <Button
           variant="outlined"
           onClick={onAutoArrange}
-          sx={{ ...toolbarButtonSx, bgcolor: "background.elevated", color: "text.secondary" }}
-        >
-          Auto Arrange
-        </Button>
-        <Button
-          variant="contained"
-          startIcon={<Plus size={14} />}
-          onClick={onAddRelationship}
           sx={{
             ...toolbarButtonSx,
-            fontWeight: 600,
-            color: "common.white",
-            bgcolor: "primary.main",
+            bgcolor: "background.elevated",
+            color: "text.secondary",
           }}
         >
-          Add Relationship
+          Auto Arrange
         </Button>
       </Stack>
     </Stack>

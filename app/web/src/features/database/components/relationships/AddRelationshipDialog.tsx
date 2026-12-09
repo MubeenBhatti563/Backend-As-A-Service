@@ -133,8 +133,15 @@ export function AddRelationshipDialog({
           control={control}
           name="sourceColumn"
           render={({ field }) => (
-            <FormControl fullWidth size="small" error={Boolean(errors.sourceColumn)}>
-              <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary" }}>
+            <FormControl
+              fullWidth
+              size="small"
+              error={Boolean(errors.sourceColumn)}
+            >
+              <Typography
+                variant="caption"
+                sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary" }}
+              >
                 Source column on <code>{tableName}</code> *
               </Typography>
               {availableColumns.length > 0 ? (
@@ -155,7 +162,9 @@ export function AddRelationshipDialog({
                   placeholder="e.g. user_id"
                   error={Boolean(errors.sourceColumn)}
                   disabled={isSubmitting}
-                  slotProps={{ htmlInput: { autoCapitalize: "none", spellCheck: false } }}
+                  slotProps={{
+                    htmlInput: { autoCapitalize: "none", spellCheck: false },
+                  }}
                 />
               )}
               {errors.sourceColumn && (
@@ -170,7 +179,15 @@ export function AddRelationshipDialog({
         {/* Target table + column side by side */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
           <Box>
-            <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary", display: "block" }}>
+            <Typography
+              variant="caption"
+              sx={{
+                mb: 0.5,
+                fontWeight: 600,
+                color: "text.secondary",
+                display: "block",
+              }}
+            >
               Target table *
             </Typography>
             <TextField
@@ -180,12 +197,22 @@ export function AddRelationshipDialog({
               error={Boolean(errors.targetTable)}
               helperText={errors.targetTable?.message}
               disabled={isSubmitting}
-              slotProps={{ htmlInput: { autoCapitalize: "none", spellCheck: false } }}
+              slotProps={{
+                htmlInput: { autoCapitalize: "none", spellCheck: false },
+              }}
               {...register("targetTable")}
             />
           </Box>
           <Box>
-            <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary", display: "block" }}>
+            <Typography
+              variant="caption"
+              sx={{
+                mb: 0.5,
+                fontWeight: 600,
+                color: "text.secondary",
+                display: "block",
+              }}
+            >
               Target column *
             </Typography>
             <TextField
@@ -195,7 +222,9 @@ export function AddRelationshipDialog({
               error={Boolean(errors.targetColumn)}
               helperText={errors.targetColumn?.message}
               disabled={isSubmitting}
-              slotProps={{ htmlInput: { autoCapitalize: "none", spellCheck: false } }}
+              slotProps={{
+                htmlInput: { autoCapitalize: "none", spellCheck: false },
+              }}
               {...register("targetColumn")}
             />
           </Box>
@@ -207,14 +236,25 @@ export function AddRelationshipDialog({
           name="onDelete"
           render={({ field }) => (
             <FormControl fullWidth size="small">
-              <Typography variant="caption" sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary" }}>
+              <Typography
+                variant="caption"
+                sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary" }}
+              >
                 On delete
               </Typography>
               <Select {...field} disabled={isSubmitting}>
-                <MenuItem value="NO ACTION">NO ACTION (default — raise error)</MenuItem>
-                <MenuItem value="RESTRICT">RESTRICT (like NO ACTION, checked immediately)</MenuItem>
-                <MenuItem value="CASCADE">CASCADE (delete child rows automatically)</MenuItem>
-                <MenuItem value="SET NULL">SET NULL (set FK column to NULL)</MenuItem>
+                <MenuItem value="NO ACTION">
+                  NO ACTION (default — raise error)
+                </MenuItem>
+                <MenuItem value="RESTRICT">
+                  RESTRICT (like NO ACTION, checked immediately)
+                </MenuItem>
+                <MenuItem value="CASCADE">
+                  CASCADE (delete child rows automatically)
+                </MenuItem>
+                <MenuItem value="SET NULL">
+                  SET NULL (set FK column to NULL)
+                </MenuItem>
               </Select>
             </FormControl>
           )}
@@ -231,9 +271,17 @@ export function AddRelationshipDialog({
               : "Auto-generated if left blank"
           }
           error={Boolean(errors.constraintName)}
-          helperText={errors.constraintName?.message ?? "Leave blank to auto-generate."}
+          helperText={
+            errors.constraintName?.message ?? "Leave blank to auto-generate."
+          }
           disabled={isSubmitting}
-          slotProps={{ htmlInput: { maxLength: 63, autoCapitalize: "none", spellCheck: false } }}
+          slotProps={{
+            htmlInput: {
+              maxLength: 63,
+              autoCapitalize: "none",
+              spellCheck: false,
+            },
+          }}
           {...register("constraintName")}
         />
       </Stack>

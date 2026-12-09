@@ -43,11 +43,18 @@ const toEdges = (relations: ErRelation[]): RelationEdgeType[] =>
     },
   }));
 
-function Diagram({ data, onAddRelationship }: { data: RelationshipsData; onAddRelationship?: () => void }) {
+function Diagram({
+  data,
+  onAddRelationship,
+}: {
+  data: RelationshipsData;
+  onAddRelationship?: () => void;
+}) {
   const initialNodes = useMemo(() => toNodes(data.tables), [data.tables]);
   const edges = useMemo(() => toEdges(data.relations), [data.relations]);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<TableNodeType>(initialNodes);
+  const [nodes, setNodes, onNodesChange] =
+    useNodesState<TableNodeType>(initialNodes);
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const zoomPercent = Math.round(zoom * 100);
@@ -110,7 +117,13 @@ function Diagram({ data, onAddRelationship }: { data: RelationshipsData; onAddRe
   );
 }
 
-export function RelationshipsView({ data, onAddRelationship }: { data: RelationshipsData; onAddRelationship?: () => void }) {
+export function RelationshipsView({
+  data,
+  onAddRelationship,
+}: {
+  data: RelationshipsData;
+  onAddRelationship?: () => void;
+}) {
   return (
     <ReactFlowProvider>
       <Diagram data={data} onAddRelationship={onAddRelationship} />

@@ -2,8 +2,16 @@
 
 import type { ReactNode, FormEvent } from "react";
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, Typography, useMediaQuery, useTheme,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { IconX } from "@tabler/icons-react";
 
@@ -22,11 +30,22 @@ interface Props {
 }
 
 export function DatabaseActionDialog({
-  open, title, description, submitLabel, submittingLabel, saving,
-  onClose, onSubmit, children, maxWidth = "sm", submitDisabled = false,
+  open,
+  title,
+  description,
+  submitLabel,
+  submittingLabel,
+  saving,
+  onClose,
+  onSubmit,
+  children,
+  maxWidth = "sm",
+  submitDisabled = false,
 }: Props) {
   const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"), { noSsr: true });
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"), {
+    noSsr: true,
+  });
 
   return (
     <Dialog
@@ -58,22 +77,49 @@ export function DatabaseActionDialog({
             borderColor: "border.default",
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 2,
+            }}
+          >
             <Box sx={{ minWidth: 0 }}>
-              <Typography id="database-action-title" variant="h5" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+              <Typography
+                id="database-action-title"
+                variant="h5"
+                sx={{ fontWeight: 700, lineHeight: 1.25 }}
+              >
                 {title}
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 540, lineHeight: 1.6 }}>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 1, maxWidth: 540, lineHeight: 1.6 }}
+              >
                 {description}
               </Typography>
             </Box>
-            <IconButton aria-label="Close" onClick={onClose} disabled={saving} sx={{ mt: -0.5, mr: -1 }}>
+            <IconButton
+              aria-label="Close"
+              onClick={onClose}
+              disabled={saving}
+              sx={{ mt: -0.5, mr: -1 }}
+            >
               <IconX size={20} />
             </IconButton>
           </Box>
         </DialogTitle>
 
-        <DialogContent sx={{ px: { xs: 3, sm: 4 }, py: { xs: 3, sm: 4 }, flex: "1 1 auto", minHeight: 0 }}>
+        <DialogContent
+          sx={{
+            px: { xs: 3, sm: 4 },
+            py: { xs: 3, sm: 4 },
+            flex: "1 1 auto",
+            minHeight: 0,
+          }}
+        >
           {children}
         </DialogContent>
 
@@ -105,7 +151,12 @@ export function DatabaseActionDialog({
           >
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={saving || submitDisabled} sx={{ minWidth: 132 }}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={saving || submitDisabled}
+            sx={{ minWidth: 132 }}
+          >
             {saving ? submittingLabel : submitLabel}
           </Button>
         </DialogActions>

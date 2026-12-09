@@ -24,7 +24,12 @@ function KeyIcon({ kind }: { kind: "pk" | "fk" }) {
   return (
     <Box
       aria-hidden
-      sx={{ display: "flex", width: 10, height: 10, color: kind === "pk" ? "warning.main" : "info.main" }}
+      sx={{
+        display: "flex",
+        width: 10,
+        height: 10,
+        color: kind === "pk" ? "warning.main" : "info.main",
+      }}
     >
       {kind === "pk" ? <Key size={10} /> : <Link2 size={10} />}
     </Box>
@@ -58,7 +63,10 @@ export function TableNodeCard({ data }: NodeProps<TableNodeType>) {
           <Box aria-hidden sx={{ display: "flex", color: "secondary.main" }}>
             <TableIcon size={14} />
           </Box>
-          <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, lineHeight: "17px" }}>
+          <Typography
+            component="span"
+            sx={{ fontSize: 13, fontWeight: 600, lineHeight: "17px" }}
+          >
             {data.name}
           </Typography>
         </Stack>
@@ -79,9 +87,18 @@ export function TableNodeCard({ data }: NodeProps<TableNodeType>) {
               height: 16,
             }}
           >
-            <Stack sx={{ flexDirection: "row", alignItems: "center", gap: "6px" }}>
-              {col.key ? <KeyIcon kind={col.key} /> : <Box aria-hidden sx={{ width: 10, height: 10 }} />}
-              <Typography component="span" sx={{ fontSize: 12, lineHeight: "16px" }}>
+            <Stack
+              sx={{ flexDirection: "row", alignItems: "center", gap: "6px" }}
+            >
+              {col.key ? (
+                <KeyIcon kind={col.key} />
+              ) : (
+                <Box aria-hidden sx={{ width: 10, height: 10 }} />
+              )}
+              <Typography
+                component="span"
+                sx={{ fontSize: 12, lineHeight: "16px" }}
+              >
                 {col.name}
               </Typography>
             </Stack>
@@ -96,8 +113,18 @@ export function TableNodeCard({ data }: NodeProps<TableNodeType>) {
 
             {col.key && (
               <>
-                <Handle id={`${col.name}-l`} type="target" position={Position.Left} style={{ ...anchor, left: -11 }} />
-                <Handle id={`${col.name}-r`} type="source" position={Position.Right} style={{ ...anchor, right: -11 }} />
+                <Handle
+                  id={`${col.name}-l`}
+                  type="target"
+                  position={Position.Left}
+                  style={{ ...anchor, left: -11 }}
+                />
+                <Handle
+                  id={`${col.name}-r`}
+                  type="source"
+                  position={Position.Right}
+                  style={{ ...anchor, right: -11 }}
+                />
               </>
             )}
           </Stack>

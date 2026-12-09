@@ -115,12 +115,14 @@ export function TableRelationshipsView({
   }, [relationshipsData]);
 
   const outgoing = useMemo(
-    () => relationshipsData.relationships.filter((r) => r.direction === "outgoing"),
+    () =>
+      relationshipsData.relationships.filter((r) => r.direction === "outgoing"),
     [relationshipsData.relationships],
   );
 
   const incoming = useMemo(
-    () => relationshipsData.relationships.filter((r) => r.direction === "incoming"),
+    () =>
+      relationshipsData.relationships.filter((r) => r.direction === "incoming"),
     [relationshipsData.relationships],
   );
 
@@ -176,8 +178,8 @@ export function TableRelationshipsView({
       </Box>
 
       {/* ER Diagram Canvas */}
-      {showCanvas && (
-        relationshipsData.erData.tables.length > 0 ? (
+      {showCanvas &&
+        (relationshipsData.erData.tables.length > 0 ? (
           <RelationshipsView
             data={relationshipsData.erData}
             onAddRelationship={() => setShowAddDialog(true)}
@@ -199,8 +201,7 @@ export function TableRelationshipsView({
           >
             No relationships defined for this table yet.
           </Box>
-        )
-      )}
+        ))}
 
       {/* Structured Relationships Table */}
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -220,22 +221,78 @@ export function TableRelationshipsView({
           <Table sx={{ minWidth: 700 }} aria-label="Table relationships">
             <TableHead>
               <TableRow sx={{ bgcolor: "background.elevated" }}>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2, pl: 3 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                    pl: 3,
+                  }}
+                >
                   Direction
                 </TableCell>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                  }}
+                >
                   Source Field
                 </TableCell>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                  }}
+                >
                   Target Reference
                 </TableCell>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                  }}
+                >
                   Cardinality
                 </TableCell>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                  }}
+                >
                   On Delete
                 </TableCell>
-                <TableCell sx={{ color: "text.disabled", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", py: 2, pr: 3 }}>
+                <TableCell
+                  sx={{
+                    color: "text.disabled",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    py: 2,
+                    pr: 3,
+                  }}
+                >
                   Constraint Name
                 </TableCell>
               </TableRow>
@@ -244,7 +301,11 @@ export function TableRelationshipsView({
             <TableBody>
               {relationshipsData.relationships.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 6, color: "text.disabled" }}>
+                  <TableCell
+                    colSpan={6}
+                    align="center"
+                    sx={{ py: 6, color: "text.disabled" }}
+                  >
                     No foreign key relationships found for this table.
                   </TableCell>
                 </TableRow>
@@ -253,17 +314,29 @@ export function TableRelationshipsView({
               {relationshipsData.relationships.map((rel) => {
                 const isOut = rel.direction === "outgoing";
                 return (
-                  <TableRow key={rel.id} hover sx={{ "&:last-child td": { borderBottom: 0 } }}>
+                  <TableRow
+                    key={rel.id}
+                    hover
+                    sx={{ "&:last-child td": { borderBottom: 0 } }}
+                  >
                     {/* Direction */}
                     <TableCell sx={{ py: 2, pl: 3 }}>
                       <Chip
                         size="small"
-                        icon={isOut ? <IconArrowNarrowRight size={13} /> : <IconArrowNarrowLeft size={13} />}
+                        icon={
+                          isOut ? (
+                            <IconArrowNarrowRight size={13} />
+                          ) : (
+                            <IconArrowNarrowLeft size={13} />
+                          )
+                        }
                         label={isOut ? "Outgoing" : "Incoming"}
                         sx={{
                           fontSize: 11,
                           fontWeight: 600,
-                          bgcolor: isOut ? "rgba(59, 130, 246, 0.12)" : "rgba(6, 182, 212, 0.12)",
+                          bgcolor: isOut
+                            ? "rgba(59, 130, 246, 0.12)"
+                            : "rgba(6, 182, 212, 0.12)",
                           color: isOut ? "#60A5FA" : "#22D3EE",
                         }}
                       />
@@ -271,16 +344,32 @@ export function TableRelationshipsView({
 
                     {/* Source */}
                     <TableCell sx={{ py: 2 }}>
-                      <Typography sx={{ typography: "code", fontSize: 13, fontWeight: 600, color: "text.primary" }}>
+                      <Typography
+                        sx={{
+                          typography: "code",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: "text.primary",
+                        }}
+                      >
                         {rel.sourceTable}.{rel.sourceColumn}
                       </Typography>
                     </TableCell>
 
                     {/* Target */}
                     <TableCell sx={{ py: 2 }}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", gap: 1 }}
+                      >
                         <IconLink size={14} color="#60A5FA" />
-                        <Typography sx={{ typography: "code", fontSize: 13, fontWeight: 600, color: "info.main" }}>
+                        <Typography
+                          sx={{
+                            typography: "code",
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: "info.main",
+                          }}
+                        >
                           {rel.targetTable}.{rel.targetColumn}
                         </Typography>
                       </Box>
@@ -291,7 +380,12 @@ export function TableRelationshipsView({
                       <Chip
                         size="small"
                         label={rel.cardinality}
-                        sx={{ typography: "code", fontSize: 11, fontWeight: 700, bgcolor: "background.elevated" }}
+                        sx={{
+                          typography: "code",
+                          fontSize: 11,
+                          fontWeight: 700,
+                          bgcolor: "background.elevated",
+                        }}
                       />
                     </TableCell>
 
@@ -303,15 +397,27 @@ export function TableRelationshipsView({
                         sx={{
                           fontSize: 10,
                           fontWeight: 700,
-                          bgcolor: rel.onDelete === "CASCADE" ? "rgba(239, 68, 68, 0.12)" : "background.elevated",
-                          color: rel.onDelete === "CASCADE" ? "#F87171" : "text.secondary",
+                          bgcolor:
+                            rel.onDelete === "CASCADE"
+                              ? "rgba(239, 68, 68, 0.12)"
+                              : "background.elevated",
+                          color:
+                            rel.onDelete === "CASCADE"
+                              ? "#F87171"
+                              : "text.secondary",
                         }}
                       />
                     </TableCell>
 
                     {/* Constraint Name */}
                     <TableCell sx={{ py: 2, pr: 3 }}>
-                      <Typography sx={{ typography: "code", fontSize: 11, color: "text.disabled" }}>
+                      <Typography
+                        sx={{
+                          typography: "code",
+                          fontSize: 11,
+                          color: "text.disabled",
+                        }}
+                      >
                         {rel.constraintName}
                       </Typography>
                     </TableCell>
