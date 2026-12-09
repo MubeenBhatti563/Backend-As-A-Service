@@ -129,56 +129,57 @@ export function SqlCodeEditor({
 
     // 3. Register auto-completion provider for PostgreSQL (dispose previous on remount)
     completionDisposableRef.current?.dispose();
-    completionDisposableRef.current = monaco.languages.registerCompletionItemProvider("pgsql", {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provideCompletionItems: (model: any, position: any) => {
-        const word = model.getWordUntilPosition(position);
-        const range = {
-          startLineNumber: position.lineNumber,
-          endLineNumber: position.lineNumber,
-          startColumn: word.startColumn,
-          endColumn: word.endColumn,
-        };
-
-        const currentTables = tablesRef.current;
+    completionDisposableRef.current =
+      monaco.languages.registerCompletionItemProvider("pgsql", {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const suggestions: any[] = [];
+        provideCompletionItems: (model: any, position: any) => {
+          const word = model.getWordUntilPosition(position);
+          const range = {
+            startLineNumber: position.lineNumber,
+            endLineNumber: position.lineNumber,
+            startColumn: word.startColumn,
+            endColumn: word.endColumn,
+          };
 
-        // Table name suggestions
-        currentTables.forEach((t) => {
-          suggestions.push({
-            label: t.name,
-            kind: monaco.languages.CompletionItemKind.Class,
-            insertText: t.name,
-            detail: `Table (${schemaRef.current})`,
-            range,
+          const currentTables = tablesRef.current;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const suggestions: any[] = [];
+
+          // Table name suggestions
+          currentTables.forEach((t) => {
+            suggestions.push({
+              label: t.name,
+              kind: monaco.languages.CompletionItemKind.Class,
+              insertText: t.name,
+              detail: `Table (${schemaRef.current})`,
+              range,
+            });
+
+            // Column name suggestions
+            t.columns?.forEach((c) => {
+              suggestions.push({
+                label: `${t.name}.${c.name}`,
+                kind: monaco.languages.CompletionItemKind.Field,
+                insertText: c.name,
+                detail: `${t.name} column (${c.type ?? "any"})`,
+                range,
+              });
+            });
           });
 
-          // Column name suggestions
-          t.columns?.forEach((c) => {
+          // Keyword suggestions
+          SQL_KEYWORDS.forEach((kw) => {
             suggestions.push({
-              label: `${t.name}.${c.name}`,
-              kind: monaco.languages.CompletionItemKind.Field,
-              insertText: c.name,
-              detail: `${t.name} column (${c.type ?? "any"})`,
+              label: kw,
+              kind: monaco.languages.CompletionItemKind.Keyword,
+              insertText: kw,
               range,
             });
           });
-        });
 
-        // Keyword suggestions
-        SQL_KEYWORDS.forEach((kw) => {
-          suggestions.push({
-            label: kw,
-            kind: monaco.languages.CompletionItemKind.Keyword,
-            insertText: kw,
-            range,
-          });
-        });
-
-        return { suggestions };
-      },
-    });
+          return { suggestions };
+        },
+      });
   };
 
   return (
@@ -228,10 +229,20 @@ export function SqlCodeEditor({
           </Box>
         </Stack>
 
-        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center" }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{ alignItems: "center" }}
+        >
           <Box
             aria-hidden
-            sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "success.main" }}
+            sx={{
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              bgcolor: "success.main",
+            }}
           />
           <Typography
             component="div"

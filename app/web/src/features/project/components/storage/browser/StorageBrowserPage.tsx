@@ -74,7 +74,8 @@ export function StorageBrowserPage({
         }
       })
       .catch((failure: unknown) => {
-        if (active) setError(getErrorMessage(failure, "Could not load bucket."));
+        if (active)
+          setError(getErrorMessage(failure, "Could not load bucket."));
       })
       .finally(() => {
         if (active) setBucketLoading(false);
@@ -103,13 +104,18 @@ export function StorageBrowserPage({
   }, [bucket?.access, projectId]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      250,
+    );
     return () => window.clearTimeout(timer);
   }, [search]);
 
   useEffect(() => {
     let active = true;
-    fetchStorageFiles(projectId, bucketId, { query: debouncedSearch || undefined })
+    fetchStorageFiles(projectId, bucketId, {
+      query: debouncedSearch || undefined,
+    })
       .then((result) => {
         if (!active) return;
         setEntries(result.items);
@@ -117,7 +123,8 @@ export function StorageBrowserPage({
         setSelectedIds([]);
       })
       .catch((failure: unknown) => {
-        if (active) setError(getErrorMessage(failure, "Could not load bucket files."));
+        if (active)
+          setError(getErrorMessage(failure, "Could not load bucket files."));
       })
       .finally(() => {
         if (active) setFilesLoading(false);
@@ -137,7 +144,8 @@ export function StorageBrowserPage({
 
   const toggleAll = () => {
     setSelectedIds((previous) =>
-      entries.length > 0 && entries.every((entry) => previous.includes(entry.id))
+      entries.length > 0 &&
+      entries.every((entry) => previous.includes(entry.id))
         ? previous.filter((id) => !entries.some((entry) => entry.id === id))
         : [...new Set([...previous, ...entries.map((entry) => entry.id)])],
     );
@@ -171,13 +179,19 @@ export function StorageBrowserPage({
     setError("");
     setNotice("");
     try {
-      const uploaded = await uploadStorageFile(projectId, bucketId, selectedFile);
+      const uploaded = await uploadStorageFile(
+        projectId,
+        bucketId,
+        selectedFile,
+      );
       setBucket((current) =>
         current
           ? {
               ...current,
               fileCount: current.fileCount + 1,
-              sizeBytes: (BigInt(current.sizeBytes) + BigInt(uploaded.sizeBytes)).toString(),
+              sizeBytes: (
+                BigInt(current.sizeBytes) + BigInt(uploaded.sizeBytes)
+              ).toString(),
             }
           : current,
       );
@@ -228,17 +242,21 @@ export function StorageBrowserPage({
     setNotice("");
     try {
       await deleteStorageFile(projectId, bucketId, deleteTarget.id);
-      setEntries((current) => current.filter((entry) => entry.id !== deleteTarget.id));
-      setSelectedIds((current) => current.filter((id) => id !== deleteTarget.id));
+      setEntries((current) =>
+        current.filter((entry) => entry.id !== deleteTarget.id),
+      );
+      setSelectedIds((current) =>
+        current.filter((id) => id !== deleteTarget.id),
+      );
       setBucket((current) =>
         current
           ? {
               ...current,
               fileCount: Math.max(0, current.fileCount - 1),
-              sizeBytes: (
-                BigInt(current.sizeBytes) >= BigInt(deleteTarget.sizeBytes)
-                  ? BigInt(current.sizeBytes) - BigInt(deleteTarget.sizeBytes)
-                  : BigInt(0)
+              sizeBytes: (BigInt(current.sizeBytes) >=
+              BigInt(deleteTarget.sizeBytes)
+                ? BigInt(current.sizeBytes) - BigInt(deleteTarget.sizeBytes)
+                : BigInt(0)
               ).toString(),
             }
           : current,
@@ -256,7 +274,9 @@ export function StorageBrowserPage({
   );
 
   const deleteSelectedFiles = useCallback(async () => {
-    const targets = entries.filter((entry) => visibleSelectedIds.includes(entry.id));
+    const targets = entries.filter((entry) =>
+      visibleSelectedIds.includes(entry.id),
+    );
     if (targets.length === 0) return;
 
     setDeleting(true);
@@ -276,7 +296,9 @@ export function StorageBrowserPage({
         `Deleted ${deletedIds.length} ${deletedIds.length === 1 ? "file" : "files"}.`,
       );
     } catch (failure) {
-      setError(getErrorMessage(failure, "Could not delete all selected files."));
+      setError(
+        getErrorMessage(failure, "Could not delete all selected files."),
+      );
     } finally {
       if (deletedIds.length > 0) {
         setEntries((current) =>
@@ -290,10 +312,9 @@ export function StorageBrowserPage({
             ? {
                 ...current,
                 fileCount: Math.max(0, current.fileCount - deletedIds.length),
-                sizeBytes: (
-                  BigInt(current.sizeBytes) >= freedBytes
-                    ? BigInt(current.sizeBytes) - freedBytes
-                    : BigInt(0)
+                sizeBytes: (BigInt(current.sizeBytes) >= freedBytes
+                  ? BigInt(current.sizeBytes) - freedBytes
+                  : BigInt(0)
                 ).toString(),
               }
             : current,
@@ -348,7 +369,8 @@ export function StorageBrowserPage({
           }}
         >
           <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
-            {visibleSelectedIds.length} {visibleSelectedIds.length === 1 ? "file" : "files"} selected
+            {visibleSelectedIds.length}{" "}
+            {visibleSelectedIds.length === 1 ? "file" : "files"} selected
           </Typography>
           <Stack direction="row" spacing={1}>
             <Button
@@ -413,14 +435,22 @@ export function StorageBrowserPage({
                 borderRadius: 1.5,
               }}
             >
-              <Typography sx={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>
+              <Typography
+                sx={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}
+              >
                 {entry.name}
               </Typography>
               <Typography sx={{ mt: 1, fontSize: 11, color: "text.secondary" }}>
                 {entry.type} · {formatBytes(entry.sizeBytes)}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                <Button size="small" variant="outlined" onClick={() => void download(entry)}>Download</Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => void download(entry)}
+                >
+                  Download
+                </Button>
                 <Button
                   size="small"
                   disabled={bucket?.access !== "Public"}
@@ -428,19 +458,37 @@ export function StorageBrowserPage({
                 >
                   Copy URL
                 </Button>
-                <Button variant="outlined" size="small" color="error" onClick={() => setDeleteTarget(entry)}>Delete</Button>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="error"
+                  onClick={() => setDeleteTarget(entry)}
+                >
+                  Delete
+                </Button>
               </Stack>
             </Box>
           ))}
           {!filesLoading && entries.length === 0 && (
-            <Typography sx={{ gridColumn: "1 / -1", p: 4, textAlign: "center", color: "text.secondary" }}>
-              No files {debouncedSearch ? "match your search" : "in this bucket yet"}.
+            <Typography
+              sx={{
+                gridColumn: "1 / -1",
+                p: 4,
+                textAlign: "center",
+                color: "text.secondary",
+              }}
+            >
+              No files{" "}
+              {debouncedSearch ? "match your search" : "in this bucket yet"}.
             </Typography>
           )}
         </Box>
       )}
       {(filesLoading || bucketLoading) && (
-        <Typography role="status" sx={{ fontSize: 12, color: "text.secondary" }}>
+        <Typography
+          role="status"
+          sx={{ fontSize: 12, color: "text.secondary" }}
+        >
           Loading storage…
         </Typography>
       )}
@@ -499,13 +547,26 @@ export function StorageBrowserPage({
       >
         <DialogTitle>Delete file?</DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontSize: 13, color: "text.secondary", overflowWrap: "anywhere" }}>
+          <Typography
+            sx={{
+              fontSize: 13,
+              color: "text.secondary",
+              overflowWrap: "anywhere",
+            }}
+          >
             {deleteTarget?.name} will be permanently deleted from this bucket.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3 }}>
-          <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button>
-          <Button onClick={() => void deleteFile()} color="error" variant="contained" disabled={deleting}>
+          <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => void deleteFile()}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
             {deleting ? "Deleting…" : "Delete file"}
           </Button>
         </DialogActions>
@@ -517,15 +578,25 @@ export function StorageBrowserPage({
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle>Delete {visibleSelectedIds.length} selected files?</DialogTitle>
+        <DialogTitle>
+          Delete {visibleSelectedIds.length} selected files?
+        </DialogTitle>
         <DialogContent>
           <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-            The selected {visibleSelectedIds.length === 1 ? "file" : "files"} will be permanently deleted from this bucket.
+            The selected {visibleSelectedIds.length === 1 ? "file" : "files"}{" "}
+            will be permanently deleted from this bucket.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3 }}>
-          <Button onClick={() => setBulkDeleteOpen(false)} disabled={deleting}>Cancel</Button>
-          <Button onClick={() => void deleteSelectedFiles()} color="error" variant="contained" disabled={deleting}>
+          <Button onClick={() => setBulkDeleteOpen(false)} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => void deleteSelectedFiles()}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
             {deleting ? "Deleting…" : "Delete selected"}
           </Button>
         </DialogActions>

@@ -162,12 +162,7 @@ export class StorageController {
     @Param('fileId') fileId: string,
     @GetUser('userId') userId: string,
   ) {
-    return this.storageService.deleteFile(
-      projectId,
-      userId,
-      bucketId,
-      fileId,
-    );
+    return this.storageService.deleteFile(projectId, userId, bucketId, fileId);
   }
 }
 

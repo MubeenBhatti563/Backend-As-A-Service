@@ -39,7 +39,10 @@ export function BrowserHeader({
           >
             Storage
           </Typography>
-          <Typography aria-current="page" sx={{ fontSize: 12, color: "text.primary" }}>
+          <Typography
+            aria-current="page"
+            sx={{ fontSize: 12, color: "text.primary" }}
+          >
             {bucket.name}
           </Typography>
         </Breadcrumbs>
@@ -49,21 +52,31 @@ export function BrowserHeader({
           spacing={2}
           sx={{ alignItems: { xs: "flex-start", sm: "center" }, mt: 2 }}
         >
-          <Typography component="h1" sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}>
+          <Typography
+            component="h1"
+            sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}
+          >
             {bucket.name}
           </Typography>
           <TagChip
             label={bucket.access}
             tint={bucket.access === "Public" ? "success" : "neutral"}
-            color={bucket.access === "Public" ? "success.main" : "text.secondary"}
+            color={
+              bucket.access === "Public" ? "success.main" : "text.secondary"
+            }
           />
           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-            {bucket.fileCount.toLocaleString("en-US")} files · {formatBytes(bucket.sizeBytes)}
+            {bucket.fileCount.toLocaleString("en-US")} files ·{" "}
+            {formatBytes(bucket.sizeBytes)}
           </Typography>
         </Stack>
       </Box>
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ width: { xs: "100%", md: "auto" } }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={2}
+        sx={{ width: { xs: "100%", md: "auto" } }}
+      >
         <Button
           disabled
           variant="outlined"

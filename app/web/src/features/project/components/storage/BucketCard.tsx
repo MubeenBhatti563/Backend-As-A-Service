@@ -15,11 +15,18 @@ function BucketDetail({ label, value }: { label: string; value: string }) {
     <Box>
       <Typography
         component="dt"
-        sx={{ fontSize: 10, color: "text.disabled", textTransform: "uppercase" }}
+        sx={{
+          fontSize: 10,
+          color: "text.disabled",
+          textTransform: "uppercase",
+        }}
       >
         {label}
       </Typography>
-      <Typography component="dd" sx={{ m: 0, mt: 0.5, fontSize: 13, fontWeight: 600 }}>
+      <Typography
+        component="dd"
+        sx={{ m: 0, mt: 0.5, fontSize: 13, fontWeight: 600 }}
+      >
         {value}
       </Typography>
     </Box>
@@ -57,9 +64,17 @@ export function BucketCard({
       <Stack
         direction="row"
         spacing={2}
-        sx={{ alignItems: "center", justifyContent: "space-between", minWidth: 0 }}
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          minWidth: 0,
+        }}
       >
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center", minWidth: 0 }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ alignItems: "center", minWidth: 0 }}
+        >
           <Box
             aria-hidden="true"
             sx={{
@@ -125,9 +140,9 @@ export function BucketCard({
         <BucketDetail label="Size" value={formatBytes(bucket.sizeBytes)} />
         <BucketDetail
           label="Created"
-          value={new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
-            new Date(bucket.createdAt),
-          )}
+          value={new Intl.DateTimeFormat("en-US", {
+            dateStyle: "medium",
+          }).format(new Date(bucket.createdAt))}
         />
       </Stack>
     </Box>

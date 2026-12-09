@@ -1,6 +1,13 @@
 "use client";
 
-import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
+import {
+  Box,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+} from "@mui/material";
 import type { SqlResultColumn, SqlResultRow } from "./types";
 
 function renderCellValue(value: unknown): string {
@@ -33,9 +40,19 @@ export function SqlResultsGrid({
         "&::-webkit-scrollbar": { height: 8, width: 8 },
       }}
     >
-      <Table sx={{ tableLayout: "auto", minWidth: 640 }} aria-label="SQL query results">
+      <Table
+        sx={{ tableLayout: "auto", minWidth: 640 }}
+        aria-label="SQL query results"
+      >
         <TableHead>
-          <TableRow sx={{ bgcolor: "background.elevated", position: "sticky", top: 0, zIndex: 1 }}>
+          <TableRow
+            sx={{
+              bgcolor: "background.elevated",
+              position: "sticky",
+              top: 0,
+              zIndex: 1,
+            }}
+          >
             {columns.map((column) => (
               <TableCell
                 key={column.key}
@@ -62,7 +79,11 @@ export function SqlResultsGrid({
           {rows.length ? (
             rows.map((row, idx) => {
               return (
-                <TableRow key={`row-${idx}`} hover sx={{ "&:last-child td": { borderBottom: 0 } }}>
+                <TableRow
+                  key={`row-${idx}`}
+                  hover
+                  sx={{ "&:last-child td": { borderBottom: 0 } }}
+                >
                   {columns.map((column) => {
                     const rawVal = row[column.key];
                     const isNull = rawVal === null || rawVal === undefined;
@@ -91,7 +112,11 @@ export function SqlResultsGrid({
             })
           ) : (
             <TableRow>
-              <TableCell colSpan={columns.length || 1} align="center" sx={{ py: 8, color: "text.disabled" }}>
+              <TableCell
+                colSpan={columns.length || 1}
+                align="center"
+                sx={{ py: 8, color: "text.disabled" }}
+              >
                 No rows returned.
               </TableCell>
             </TableRow>
@@ -101,4 +126,3 @@ export function SqlResultsGrid({
     </Box>
   );
 }
-

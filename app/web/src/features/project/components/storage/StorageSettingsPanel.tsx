@@ -33,10 +33,7 @@ export function StorageSettingsPanel({
   projectId: string;
   buckets: Bucket[];
   bucketsLoading: boolean;
-  onBucketAccessChanged: (
-    bucketId: string,
-    access: Bucket["access"],
-  ) => void;
+  onBucketAccessChanged: (bucketId: string, access: Bucket["access"]) => void;
 }) {
   const [cdnBaseUrl, setCdnBaseUrl] = useState("");
   const [cacheTtlSeconds, setCacheTtlSeconds] = useState("3600");
@@ -57,7 +54,9 @@ export function StorageSettingsPanel({
       })
       .catch((failure: unknown) => {
         if (active) {
-          setError(getErrorMessage(failure, "Could not load Storage settings."));
+          setError(
+            getErrorMessage(failure, "Could not load Storage settings."),
+          );
         }
       })
       .finally(() => {
@@ -94,10 +93,7 @@ export function StorageSettingsPanel({
     }
   };
 
-  const setBucketAccess = async (
-    bucket: Bucket,
-    access: Bucket["access"],
-  ) => {
+  const setBucketAccess = async (bucket: Bucket, access: Bucket["access"]) => {
     setUpdatingBucketId(bucket.id);
     setError("");
     setNotice("");
@@ -202,7 +198,10 @@ export function StorageSettingsPanel({
           authentication.
         </Typography>
         {bucketsLoading ? (
-          <Typography role="status" sx={{ mt: 2, fontSize: 12, color: "text.secondary" }}>
+          <Typography
+            role="status"
+            sx={{ mt: 2, fontSize: 12, color: "text.secondary" }}
+          >
             Loading buckets…
           </Typography>
         ) : buckets.length > 0 ? (
@@ -290,8 +289,7 @@ export function StorageSettingsPanel({
           <Button
             variant="contained"
             onClick={() =>
-              bucketToPublish &&
-              void setBucketAccess(bucketToPublish, "Public")
+              bucketToPublish && void setBucketAccess(bucketToPublish, "Public")
             }
             disabled={updatingBucketId !== null}
           >

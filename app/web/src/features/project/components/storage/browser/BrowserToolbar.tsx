@@ -57,7 +57,11 @@ export function BrowserToolbar({
           sx={{ flex: 1, minWidth: 0, fontSize: 12 }}
         />
       </Box>
-      <Box role="group" aria-label="File view mode" sx={{ display: "flex", gap: 1 }}>
+      <Box
+        role="group"
+        aria-label="File view mode"
+        sx={{ display: "flex", gap: 1 }}
+      >
         {(
           [
             { value: "list", label: "List view", Icon: IconList },
@@ -78,7 +82,10 @@ export function BrowserToolbar({
               bgcolor: view === value ? "background.elevated" : "transparent",
               color: view === value ? "text.primary" : "text.secondary",
               "&:hover": { color: "text.primary" },
-              "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main" },
+              "&.Mui-focusVisible": {
+                outline: "2px solid",
+                outlineColor: "primary.main",
+              },
             }}
           >
             <Icon size={16} />

@@ -56,7 +56,10 @@ export function StoragePage({ projectId }: { projectId: string }) {
         if (active) setBuckets(result);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(getErrorMessage(loadError, "Could not load project storage."));
+        if (active)
+          setError(
+            getErrorMessage(loadError, "Could not load project storage."),
+          );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -71,11 +74,26 @@ export function StoragePage({ projectId }: { projectId: string }) {
       (total, bucket) => total + BigInt(bucket.sizeBytes),
       BigInt(0),
     );
-    const totalFiles = buckets.reduce((total, bucket) => total + bucket.fileCount, 0);
+    const totalFiles = buckets.reduce(
+      (total, bucket) => total + bucket.fileCount,
+      0,
+    );
     return [
-      { id: "used", label: "Storage used", value: formatBytes(totalBytes.toString()) },
-      { id: "buckets", label: "Buckets", value: buckets.length.toLocaleString("en-US") },
-      { id: "files", label: "Files", value: totalFiles.toLocaleString("en-US") },
+      {
+        id: "used",
+        label: "Storage used",
+        value: formatBytes(totalBytes.toString()),
+      },
+      {
+        id: "buckets",
+        label: "Buckets",
+        value: buckets.length.toLocaleString("en-US"),
+      },
+      {
+        id: "files",
+        label: "Files",
+        value: totalFiles.toLocaleString("en-US"),
+      },
     ];
   }, [buckets]);
 
@@ -89,7 +107,9 @@ export function StoragePage({ projectId }: { projectId: string }) {
       setBucketName("");
       setCreateOpen(false);
     } catch (createFailure) {
-      setCreateError(getErrorMessage(createFailure, "Could not create bucket."));
+      setCreateError(
+        getErrorMessage(createFailure, "Could not create bucket."),
+      );
     } finally {
       setCreating(false);
     }
@@ -101,7 +121,9 @@ export function StoragePage({ projectId }: { projectId: string }) {
     setError("");
     try {
       await deleteStorageBucket(projectId, bucketToDelete.id);
-      setBuckets((current) => current.filter((bucket) => bucket.id !== bucketToDelete.id));
+      setBuckets((current) =>
+        current.filter((bucket) => bucket.id !== bucketToDelete.id),
+      );
       setBucketToDelete(null);
     } catch (deleteFailure) {
       setError(getErrorMessage(deleteFailure, "Could not delete bucket."));
@@ -113,7 +135,10 @@ export function StoragePage({ projectId }: { projectId: string }) {
   return (
     <Stack spacing={{ xs: 4, md: 5 }} useFlexGap sx={{ minWidth: 0 }}>
       <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}>
+        <Typography
+          component="h1"
+          sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}
+        >
           Storage
         </Typography>
         <Typography sx={{ mt: 1, color: "text.secondary", fontSize: 13 }}>
@@ -151,7 +176,10 @@ export function StoragePage({ projectId }: { projectId: string }) {
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={2}
-            sx={{ alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between" }}
+            sx={{
+              alignItems: { xs: "stretch", sm: "center" },
+              justifyContent: "space-between",
+            }}
           >
             <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600 }}>
               Buckets ({buckets.length})
@@ -193,14 +221,15 @@ export function StoragePage({ projectId }: { projectId: string }) {
                   sx={{ bgcolor: "background.elevated", borderRadius: 1.5 }}
                 />
               ))}
-            {!loading && buckets.map((bucket) => (
-              <BucketCard
-                key={bucket.id}
-                bucket={bucket}
-                href={`/dashboard/projects/${encodeURIComponent(projectId)}/storage/${encodeURIComponent(bucket.id)}`}
-                onDelete={setBucketToDelete}
-              />
-            ))}
+            {!loading &&
+              buckets.map((bucket) => (
+                <BucketCard
+                  key={bucket.id}
+                  bucket={bucket}
+                  href={`/dashboard/projects/${encodeURIComponent(projectId)}/storage/${encodeURIComponent(bucket.id)}`}
+                  onDelete={setBucketToDelete}
+                />
+              ))}
             {!loading && buckets.length === 0 && (
               <Box
                 sx={{
@@ -213,8 +242,12 @@ export function StoragePage({ projectId }: { projectId: string }) {
                   borderRadius: 1.5,
                 }}
               >
-                <Typography sx={{ fontWeight: 600 }}>No storage buckets yet</Typography>
-                <Typography sx={{ mt: 1, fontSize: 12, color: "text.secondary" }}>
+                <Typography sx={{ fontWeight: 600 }}>
+                  No storage buckets yet
+                </Typography>
+                <Typography
+                  sx={{ mt: 1, fontSize: 12, color: "text.secondary" }}
+                >
                   Create a bucket to start uploading project files.
                 </Typography>
               </Box>
@@ -245,7 +278,13 @@ export function StoragePage({ projectId }: { projectId: string }) {
         maxWidth="xs"
       >
         <Box component="form" onSubmit={handleCreateBucket}>
-          <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <DialogTitle
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
             Create storage bucket
             <IconButton
               aria-label="Close dialog"
@@ -259,7 +298,11 @@ export function StoragePage({ projectId }: { projectId: string }) {
             <Typography sx={{ mb: 2, fontSize: 12, color: "text.secondary" }}>
               Bucket names use lowercase letters, numbers, and hyphens.
             </Typography>
-            {createError && <Alert severity="error" sx={{ mb: 2 }}>{createError}</Alert>}
+            {createError && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {createError}
+              </Alert>
+            )}
             <TextField
               autoFocus
               required
@@ -280,7 +323,11 @@ export function StoragePage({ projectId }: { projectId: string }) {
             <Button onClick={() => setCreateOpen(false)} disabled={creating}>
               Cancel
             </Button>
-            <Button type="submit" variant="contained" disabled={creating || !bucketName.trim()}>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={creating || !bucketName.trim()}
+            >
               {creating ? "Creating…" : "Create bucket"}
             </Button>
           </DialogActions>

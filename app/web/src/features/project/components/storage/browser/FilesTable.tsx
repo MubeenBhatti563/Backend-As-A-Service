@@ -34,7 +34,8 @@ export function FilesTable({
   onCopyUrl: (entry: FileEntry) => void;
   onDelete: (entry: FileEntry) => void;
 }) {
-  const allSelected = entries.length > 0 && selectedIds.length === entries.length;
+  const allSelected =
+    entries.length > 0 && selectedIds.length === entries.length;
   const someSelected = selectedIds.length > 0 && !allSelected;
 
   return (
@@ -52,7 +53,11 @@ export function FilesTable({
         size="small"
         sx={{
           minWidth: 760,
-          "& .MuiTableCell-root": { px: 2, py: 2, borderColor: "border.default" },
+          "& .MuiTableCell-root": {
+            px: 2,
+            py: 2,
+            borderColor: "border.default",
+          },
         }}
       >
         <TableHead>
@@ -66,20 +71,22 @@ export function FilesTable({
                 slotProps={{ input: { "aria-label": "Select all files" } }}
               />
             </TableCell>
-            {["Name", "Type", "Size", "Uploaded", "Owner", "Actions"].map((heading) => (
-              <TableCell
-                key={heading}
-                sx={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: "text.disabled",
-                  textTransform: "uppercase",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {heading}
-              </TableCell>
-            ))}
+            {["Name", "Type", "Size", "Uploaded", "Owner", "Actions"].map(
+              (heading) => (
+                <TableCell
+                  key={heading}
+                  sx={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: "text.disabled",
+                    textTransform: "uppercase",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {heading}
+                </TableCell>
+              ),
+            )}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -92,31 +99,71 @@ export function FilesTable({
                     size="small"
                     checked={selectedIds.includes(entry.id)}
                     onChange={() => onToggle(entry.id)}
-                    slotProps={{ input: { "aria-label": `Select ${entry.name}` } }}
+                    slotProps={{
+                      input: { "aria-label": `Select ${entry.name}` },
+                    }}
                   />
                 </TableCell>
                 <TableCell>
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                    <Icon size={16} color={entry.kind === "folder" ? "#A855F7" : undefined} />
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>
+                  <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{ alignItems: "center" }}
+                  >
+                    <Icon
+                      size={16}
+                      color={entry.kind === "folder" ? "#A855F7" : undefined}
+                    />
+                    <Typography
+                      sx={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
                       {entry.name}
                     </Typography>
                   </Stack>
                 </TableCell>
-                <TableCell sx={{ fontSize: 11, color: "text.secondary" }}>{entry.type}</TableCell>
-                <TableCell sx={{ fontSize: 11, color: "text.secondary" }}>{formatBytes(entry.sizeBytes)}</TableCell>
-                <TableCell sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>
+                <TableCell sx={{ fontSize: 11, color: "text.secondary" }}>
+                  {entry.type}
+                </TableCell>
+                <TableCell sx={{ fontSize: 11, color: "text.secondary" }}>
+                  {formatBytes(entry.sizeBytes)}
+                </TableCell>
+                <TableCell
+                  sx={{
+                    fontSize: 11,
+                    color: "text.secondary",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {new Intl.DateTimeFormat("en-US", {
                     dateStyle: "medium",
                     timeStyle: "short",
                   }).format(new Date(entry.uploadedAt))}
                 </TableCell>
-                <TableCell sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>
+                <TableCell
+                  sx={{
+                    fontSize: 11,
+                    color: "text.secondary",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {entry.owner}
                 </TableCell>
                 <TableCell>
-                  <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-                    <Button onClick={() => onDownload(entry)} size="small" variant="outlined" sx={{ fontSize: 10, textTransform: "none" }}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ justifyContent: "flex-end" }}
+                  >
+                    <Button
+                      onClick={() => onDownload(entry)}
+                      size="small"
+                      variant="outlined"
+                      sx={{ fontSize: 10, textTransform: "none" }}
+                    >
                       Download
                     </Button>
                     <Button
@@ -143,7 +190,14 @@ export function FilesTable({
           {entries.length === 0 && (
             <TableRow>
               <TableCell colSpan={7}>
-                <Typography sx={{ py: 3, textAlign: "center", fontSize: 12, color: "text.secondary" }}>
+                <Typography
+                  sx={{
+                    py: 3,
+                    textAlign: "center",
+                    fontSize: 12,
+                    color: "text.secondary",
+                  }}
+                >
                   No files match your search.
                 </Typography>
               </TableCell>

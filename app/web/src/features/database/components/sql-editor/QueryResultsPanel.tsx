@@ -12,7 +12,11 @@ interface Props {
   error?: string | null;
 }
 
-export function QueryResultsPanel({ result, executing = false, error = null }: Props) {
+export function QueryResultsPanel({
+  result,
+  executing = false,
+  error = null,
+}: Props) {
   const count = result?.rowCount ?? result?.rows.length ?? 0;
 
   return (
@@ -78,7 +82,12 @@ export function QueryResultsPanel({ result, executing = false, error = null }: P
               <IconCheck size={16} color="#34D399" />
               <Typography
                 variant="caption"
-                sx={{ fontSize: 12, lineHeight: "16px", color: "success.main", fontWeight: 600 }}
+                sx={{
+                  fontSize: 12,
+                  lineHeight: "16px",
+                  color: "success.main",
+                  fontWeight: 600,
+                }}
               >
                 {result.command
                   ? `${result.command} completed (${count} ${count === 1 ? "row" : "rows"} affected)`
@@ -87,20 +96,33 @@ export function QueryResultsPanel({ result, executing = false, error = null }: P
                     : `${count} ${count === 1 ? "row" : "rows"} returned`}
               </Typography>
             </Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "text.disabled" }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.75,
+                color: "text.disabled",
+              }}
+            >
               <IconClock size={14} />
-              <Typography variant="caption" sx={{ fontSize: 12, typography: "code" }}>
+              <Typography
+                variant="caption"
+                sx={{ fontSize: 12, typography: "code" }}
+              >
                 {result.executionMs}ms
               </Typography>
             </Box>
           </Box>
         </>
       ) : (
-        <Typography variant="body2" align="center" sx={{ py: 8, px: 2, color: "text.disabled" }}>
+        <Typography
+          variant="body2"
+          align="center"
+          sx={{ py: 8, px: 2, color: "text.disabled" }}
+        >
           Run a query to see results.
         </Typography>
       )}
     </Box>
   );
 }
-

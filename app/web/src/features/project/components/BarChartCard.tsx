@@ -35,38 +35,46 @@ export function BarChartCard({
         },
       }}
     >
-      <Box component="figcaption" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
-      <Typography
+      <Box
+        component="figcaption"
         sx={{
-          ...cardTitleSx,
-          [MOBILE]: {
-            color: "text.secondary",
-            fontFamily: "inherit",
-            fontSize: 12,
-            lineHeight: "16px",
-          },
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 2,
         }}
       >
-        <Box
-          component="span"
-          sx={{ [MOBILE]: mobileTitle ? { display: "none" } : {} }}
+        <Typography
+          sx={{
+            ...cardTitleSx,
+            [MOBILE]: {
+              color: "text.secondary",
+              fontFamily: "inherit",
+              fontSize: 12,
+              lineHeight: "16px",
+            },
+          }}
         >
-          {title}
-        </Box>
-        {mobileTitle && (
           <Box
             component="span"
-            sx={{ display: "none", [MOBILE]: { display: "inline" } }}
+            sx={{ [MOBILE]: mobileTitle ? { display: "none" } : {} }}
           >
-            {mobileTitle}
+            {title}
           </Box>
-        )}
-      </Typography>
+          {mobileTitle && (
+            <Box
+              component="span"
+              sx={{ display: "none", [MOBILE]: { display: "inline" } }}
+            >
+              {mobileTitle}
+            </Box>
+          )}
+        </Typography>
       </Box>
 
       <Box
         role="img"
-          aria-label={summary}
+        aria-label={summary}
         sx={{
           display: "flex",
           flexDirection: "column",

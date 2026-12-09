@@ -13,7 +13,10 @@ import { getErrorMessage } from "@/lib/get-error-message";
 interface Props {
   projectId: string;
   data: SqlEditorData;
-  tables?: Array<{ name: string; columns?: Array<{ name: string; type?: string }> }>;
+  tables?: Array<{
+    name: string;
+    columns?: Array<{ name: string; type?: string }>;
+  }>;
 }
 
 export function SqlEditorView({ projectId, data, tables = [] }: Props) {
@@ -55,7 +58,10 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
   const persistHistory = (newItems: QueryHistoryItem[]) => {
     setHistory(newItems);
     try {
-      localStorage.setItem(`baas_sql_history_${projectId}`, JSON.stringify(newItems.slice(0, 50)));
+      localStorage.setItem(
+        `baas_sql_history_${projectId}`,
+        JSON.stringify(newItems.slice(0, 50)),
+      );
     } catch {
       // Ignore localStorage write errors
     }
@@ -110,7 +116,11 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
 
       // Add to query history
       const now = new Date();
-      const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const timeStr = now.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
       const id = crypto.randomUUID();
       const historyItem: QueryHistoryItem = {
         id,
@@ -119,7 +129,10 @@ export function SqlEditorView({ projectId, data, tables = [] }: Props) {
         ranAt: timeStr,
       };
 
-      persistHistory([historyItem, ...history.filter((h) => h.sql !== trimmed)]);
+      persistHistory([
+        historyItem,
+        ...history.filter((h) => h.sql !== trimmed),
+      ]);
       setActiveId(id);
     } catch (err: unknown) {
       setQueryError(getErrorMessage(err, "Failed to execute query."));

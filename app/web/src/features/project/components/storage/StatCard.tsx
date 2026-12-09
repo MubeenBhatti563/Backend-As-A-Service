@@ -28,12 +28,24 @@ export function StatCard({ stat }: { stat: StorageStat }) {
       >
         {stat.label}
       </Typography>
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
+        }}
+      >
         <Typography component="p" sx={{ fontSize: 23, fontWeight: 700 }}>
           {stat.value}
         </Typography>
         {stat.indicator && (
-          <TagChip label={stat.indicator} tint="warning" color="warning.main" px={1.5} />
+          <TagChip
+            label={stat.indicator}
+            tint="warning"
+            color="warning.main"
+            px={1.5}
+          />
         )}
       </Box>
     </Box>
