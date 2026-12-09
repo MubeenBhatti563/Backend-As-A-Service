@@ -14,7 +14,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { CreateBucketDto } from './dto/create-bucket.dto';
 import { UpdateBucketAccessDto } from './dto/update-bucket-access.dto';
 import { UpdateStorageSettingsDto } from './dto/update-storage-settings.dto';
-import { S3ObjectStore } from './s3-object.store';
+import { S3ObjectStore } from '../../infra/storage/s3-object.store';
 
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_PAGE_SIZE = 200;
@@ -66,8 +66,7 @@ export class StorageService {
   ) {
     return {
       cdnBaseUrl: settings?.cdnBaseUrl ?? null,
-      cacheTtlSeconds:
-        settings?.cacheTtlSeconds ?? DEFAULT_CACHE_TTL_SECONDS,
+      cacheTtlSeconds: settings?.cacheTtlSeconds ?? DEFAULT_CACHE_TTL_SECONDS,
     };
   }
 
@@ -90,9 +89,7 @@ export class StorageService {
       ...(dto.cdnBaseUrl !== undefined
         ? {
             cdnBaseUrl:
-              dto.cdnBaseUrl === null
-                ? null
-                : new URL(dto.cdnBaseUrl).origin,
+              dto.cdnBaseUrl === null ? null : new URL(dto.cdnBaseUrl).origin,
           }
         : {}),
       ...(dto.cacheTtlSeconds !== undefined
@@ -208,9 +205,7 @@ export class StorageService {
     const query = options.query?.trim();
     const where: Prisma.StorageObjectWhereInput = {
       bucketId,
-      ...(query
-        ? { fileName: { contains: query, mode: 'insensitive' } }
-        : {}),
+      ...(query ? { fileName: { contains: query, mode: 'insensitive' } } : {}),
     };
     const rows = await this.prisma.storageObject.findMany({
       where,
@@ -222,7 +217,7 @@ export class StorageService {
     const items = rows.slice(0, limit).map((row) => this.presentFile(row));
     return {
       items,
-      nextCursor: hasMore ? items.at(-1)?.id ?? null : null,
+      nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
     };
   }
 
@@ -251,6 +246,7 @@ export class StorageService {
       /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(file.mimetype)
         ? file.mimetype
         : 'application/octet-stream';
+
     const objectId = randomUUID();
     const objectKey = `${projectId}/${bucketId}/${objectId}`;
 
@@ -362,6 +358,7 @@ export class StorageService {
         },
       },
     });
+
     if (!file?.bucket.isPublic) throw new NotFoundException('File not found');
 
     const settings = await this.prisma.projectStorageSettings.findUnique({
@@ -372,8 +369,7 @@ export class StorageService {
       body: await this.objectStore.download(file.objectKey),
       fileName: file.fileName,
       contentType: file.contentType,
-      cacheTtlSeconds:
-        settings?.cacheTtlSeconds ?? DEFAULT_CACHE_TTL_SECONDS,
+      cacheTtlSeconds: settings?.cacheTtlSeconds ?? DEFAULT_CACHE_TTL_SECONDS,
     };
   }
 
@@ -387,13 +383,16 @@ export class StorageService {
     const file = await this.prisma.storageObject.findFirst({
       where: { id: fileId, bucketId },
     });
+
     if (!file) throw new NotFoundException('File not found');
 
     await this.objectStore.delete(file.objectKey);
+
     const now = new Date();
     const periodStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
     );
+
     await this.prisma.$transaction(async (tx) => {
       await tx.storageObject.delete({ where: { id: file.id } });
       const updated = await tx.projectUsage.updateMany({
@@ -411,6 +410,7 @@ export class StorageService {
         });
       }
     });
+
     return { message: 'File deleted' };
   }
 }

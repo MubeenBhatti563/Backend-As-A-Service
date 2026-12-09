@@ -33,9 +33,14 @@ describe('S3ObjectStore', () => {
   it('creates the configured bucket if HeadBucket returns 404 on init', async () => {
     const send = jest
       .fn()
-      .mockRejectedValueOnce({ $metadata: { httpStatusCode: 404 }, name: 'NotFound' })
+      .mockRejectedValueOnce({
+        $metadata: { httpStatusCode: 404 },
+        name: 'NotFound',
+      })
       .mockResolvedValueOnce({});
-    (store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }).client.send = send;
+    (
+      store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }
+    ).client.send = send;
 
     await expect(store.onModuleInit()).resolves.toBeUndefined();
     expect(send).toHaveBeenCalledTimes(2);
@@ -44,8 +49,13 @@ describe('S3ObjectStore', () => {
   it('throws NotFoundException when MinIO reports a missing object key', async () => {
     const send = jest
       .fn()
-      .mockRejectedValueOnce({ $metadata: { httpStatusCode: 404 }, name: 'NoSuchKey' });
-    (store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }).client.send = send;
+      .mockRejectedValueOnce({
+        $metadata: { httpStatusCode: 404 },
+        name: 'NoSuchKey',
+      });
+    (
+      store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }
+    ).client.send = send;
 
     await expect(store.download('proj/bucket/missing')).rejects.toBeInstanceOf(
       NotFoundException,
@@ -54,7 +64,9 @@ describe('S3ObjectStore', () => {
 
   it('throws ServiceUnavailableException when MinIO is unreachable on download', async () => {
     const send = jest.fn().mockRejectedValueOnce(new Error('ECONNREFUSED'));
-    (store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }).client.send = send;
+    (
+      store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }
+    ).client.send = send;
 
     await expect(store.download('proj/bucket/file')).rejects.toBeInstanceOf(
       ServiceUnavailableException,
@@ -63,7 +75,9 @@ describe('S3ObjectStore', () => {
 
   it('throws InternalServerErrorException when object storage returns an empty body', async () => {
     const send = jest.fn().mockResolvedValueOnce({ Body: undefined });
-    (store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }).client.send = send;
+    (
+      store as unknown as { client: { send: jest.Mock; destroy: jest.Mock } }
+    ).client.send = send;
 
     await expect(store.download('proj/bucket/empty')).rejects.toBeInstanceOf(
       InternalServerErrorException,

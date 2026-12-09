@@ -19,6 +19,7 @@ import { WorkersModule } from './workers/workers.module';
 import { PlanModule } from './modules/plan/plan.module';
 import { DatabaseModule } from './modules/database/database.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { ObjectStorageModule } from './infra/storage/object-storage.module';
 
 @Module({
   imports: [
@@ -91,6 +92,7 @@ import { StorageModule } from './modules/storage/storage.module';
       },
     }),
     RedisModule,
+    ObjectStorageModule,
     AuthModule,
     EmailModule,
     ProjectModule,

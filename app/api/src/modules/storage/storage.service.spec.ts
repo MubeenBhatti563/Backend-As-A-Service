@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { MultipartFile } from '@fastify/multipart';
 import { PrismaService } from '../../infra/prisma/prisma.service';
-import { S3ObjectStore } from './s3-object.store';
+import { S3ObjectStore } from '../../infra/storage/s3-object.store';
 import { StorageService } from './storage.service';
 
 describe('StorageService', () => {
@@ -56,9 +56,9 @@ describe('StorageService', () => {
   it('rejects storage access when the project is not owned by the user', async () => {
     prisma.project.findFirst.mockResolvedValue(null);
 
-    await expect(service.listBuckets('project-1', 'user-2')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.listBuckets('project-1', 'user-2'),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.storageBucket.findMany).not.toHaveBeenCalled();
   });
 
@@ -213,7 +213,12 @@ describe('StorageService', () => {
       file: { truncated: false, on: jest.fn() },
     } as unknown as MultipartFile;
 
-    const result = await service.uploadFile('project-1', 'user-1', 'bucket-1', file);
+    const result = await service.uploadFile(
+      'project-1',
+      'user-1',
+      'bucket-1',
+      file,
+    );
 
     expect(objectStore.upload).toHaveBeenCalledWith(
       expect.stringMatching(/^project-1\/bucket-1\/[0-9a-f-]{36}$/),
