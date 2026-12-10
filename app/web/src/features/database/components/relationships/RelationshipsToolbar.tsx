@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Button, IconButton, Stack, Typography } from "@mui/material";
-import { ZoomIn, ZoomOut } from "lucide-react";
+import { Plus, ZoomIn, ZoomOut } from "lucide-react";
 import { CANVAS } from "../../constants";
 import { toolbarButtonSx } from "../sql-editor/toolbarStyles";
 
@@ -24,6 +24,7 @@ export function RelationshipsToolbar({
   onZoomIn,
   onZoomOut,
   onAutoArrange,
+  onAddRelationship,
 }: Props) {
   return (
     <Stack
@@ -80,6 +81,19 @@ export function RelationshipsToolbar({
           }}
         >
           Auto Arrange
+        </Button>
+        <Button
+          variant="contained"
+          startIcon={<Plus size={14} />}
+          onClick={onAddRelationship}
+          sx={{
+            ...toolbarButtonSx,
+            fontWeight: 600,
+            color: "common.white",
+            bgcolor: "primary.main",
+          }}
+        >
+          Add Relationship
         </Button>
       </Stack>
     </Stack>

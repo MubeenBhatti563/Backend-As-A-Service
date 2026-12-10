@@ -3,10 +3,13 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Alert,
   Box,
   Button,
   Chip,
+  Collapse,
   Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -17,7 +20,10 @@ import {
 import {
   IconArrowNarrowRight,
   IconArrowNarrowLeft,
+  IconChevronDown,
+  IconChevronUp,
   IconEye,
+  IconInfoCircle,
   IconLink,
 } from "@tabler/icons-react";
 import { SURFACE } from "../../constants";
@@ -106,6 +112,7 @@ export function TableRelationshipsView({
   const router = useRouter();
   const [showCanvas, setShowCanvas] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showGuide, setShowGuide] = useState(true);
 
   const availableColumns = useMemo(() => {
     const sourceTable = relationshipsData.erData.tables.find(
@@ -149,6 +156,126 @@ export function TableRelationshipsView({
           color="secondary.main"
         />
       </Box>
+
+      {/* Relationship Modeling Guide Banner */}
+      <Alert
+        severity="info"
+        icon={<IconInfoCircle size={18} />}
+        action={
+          <Button
+            size="small"
+            color="inherit"
+            endIcon={
+              showGuide ? (
+                <IconChevronUp size={14} />
+              ) : (
+                <IconChevronDown size={14} />
+              )
+            }
+            onClick={() => setShowGuide((prev) => !prev)}
+            sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+          >
+            {showGuide ? "Hide guide" : "How to model"}
+          </Button>
+        }
+        sx={{
+          bgcolor: SURFACE,
+          border: "1px solid",
+          borderColor: "border.default",
+          borderRadius: "10px",
+          "& .MuiAlert-message": { width: "100%" },
+        }}
+      >
+        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+          How to link{" "}
+          <Box component="code" sx={{ fontSize: "inherit" }}>
+            {relationshipsData.table.name}
+          </Box>{" "}
+          (1:1, 1:N, N:M)
+        </Typography>
+        <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
+          Always add the foreign key on the <strong>child (&ldquo;many&rdquo;)</strong>{" "}
+          table pointing to a <strong>PRIMARY KEY</strong> or{" "}
+          <strong>UNIQUE</strong> column on the parent (&ldquo;one&rdquo;) table, with matching data types.
+        </Typography>
+        <Collapse in={showGuide}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
+              gap: 1.5,
+              mt: 2,
+            }}
+          >
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: "8px",
+                bgcolor: "background.elevated",
+                border: "1px solid",
+                borderColor: "border.default",
+              }}
+            >
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+                <Chip label="1:N" size="small" color="info" sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                  One-to-Many
+                </Typography>
+              </Stack>
+              <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                Open the child table (e.g. <code>posts</code>), add a{" "}
+                <code>user_id</code> (<code>uuid</code>) column, and link{" "}
+                <code>posts.user_id</code> → <code>users.id</code>.
+              </Typography>
+            </Box>
+
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: "8px",
+                bgcolor: "background.elevated",
+                border: "1px solid",
+                borderColor: "border.default",
+              }}
+            >
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+                <Chip label="1:1" size="small" color="secondary" sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                  One-to-One
+                </Typography>
+              </Stack>
+              <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                Mark the child foreign-key column as <strong>Unique</strong>{" "}
+                first (e.g. <code>profiles.user_id</code>), then link{" "}
+                <code>profiles.user_id</code> → <code>users.id</code>.
+              </Typography>
+            </Box>
+
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: "8px",
+                bgcolor: "background.elevated",
+                border: "1px solid",
+                borderColor: "border.default",
+              }}
+            >
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+                <Chip label="N:M" size="small" color="warning" sx={{ height: 20, fontSize: 11, fontWeight: 700 }} />
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                  Many-to-Many
+                </Typography>
+              </Stack>
+              <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                Create a join table (e.g. <code>post_tags</code> with{" "}
+                <code>post_id</code> &amp; <code>tag_id</code>) and add two{" "}
+                <code>1:N</code> relationships to <code>posts.id</code> &amp;{" "}
+                <code>tags.id</code>.
+              </Typography>
+            </Box>
+          </Box>
+        </Collapse>
+      </Alert>
 
       {/* Header bar for Diagram */}
       <Box
@@ -435,6 +562,7 @@ export function TableRelationshipsView({
         projectId={projectId}
         tableName={relationshipsData.table.name}
         availableColumns={availableColumns}
+        availableTables={relationshipsData.erData.tables}
         onClose={() => setShowAddDialog(false)}
         onCreated={() => {
           setShowAddDialog(false);

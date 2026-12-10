@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Alert,
   Box,
+  Chip,
   FormControl,
   MenuItem,
   Select,
@@ -16,6 +17,7 @@ import {
 import { addDatabaseForeignKey } from "../../table.client-api";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { DatabaseActionDialog } from "../DatabaseActionDialog";
+import type { ErTable } from "../../types";
 
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 
@@ -49,6 +51,7 @@ interface Props {
   projectId: string;
   tableName: string;
   availableColumns: string[];
+  availableTables?: ErTable[];
   onClose: () => void;
   onCreated: () => void;
 }
@@ -58,6 +61,7 @@ export function AddRelationshipDialog({
   projectId,
   tableName,
   availableColumns,
+  availableTables = [],
   onClose,
   onCreated,
 }: Props) {
@@ -66,6 +70,7 @@ export function AddRelationshipDialog({
     register,
     handleSubmit,
     reset,
+    setValue,
     setError,
     watch,
     formState: { errors, isSubmitting },
@@ -82,6 +87,19 @@ export function AddRelationshipDialog({
   });
 
   const sourceColumn = watch("sourceColumn");
+  const targetTable = watch("targetTable");
+  const targetColumn = watch("targetColumn");
+
+  const currentTableObj = availableTables.find((t) => t.name === tableName);
+  const targetTableObj = availableTables.find((t) => t.name === targetTable);
+  const targetColumns = targetTableObj?.columns ?? [];
+
+  const sourceColType = currentTableObj?.columns.find(
+    (c) => c.name === sourceColumn,
+  )?.type;
+  const targetColType = targetColumns.find((c) => c.name === targetColumn)?.type;
+  const hasTypeMismatch =
+    Boolean(sourceColType && targetColType && sourceColType !== targetColType);
 
   const close = () => {
     if (isSubmitting) return;
@@ -113,7 +131,7 @@ export function AddRelationshipDialog({
     <DatabaseActionDialog
       open={open}
       title="Add Relationship"
-      description={`Add a foreign key constraint on "${tableName}" to reference another table.`}
+      description={`Add a foreign key on child table "${tableName}" pointing to a parent table's primary or unique column.`}
       submitLabel="Add Relationship"
       submittingLabel="Adding…"
       saving={isSubmitting}
@@ -121,12 +139,43 @@ export function AddRelationshipDialog({
       onClose={close}
       onSubmit={submit}
     >
-      <Stack spacing={3}>
+      <Stack spacing={2.5}>
         {errors.root?.server?.message && (
           <Alert severity="error" role="alert">
             {errors.root.server.message}
           </Alert>
         )}
+
+        {/* Quick modeling guide */}
+        <Box
+          sx={{
+            p: 2,
+            borderRadius: "8px",
+            bgcolor: "background.elevated",
+            border: "1px solid",
+            borderColor: "border.default",
+          }}
+        >
+          <Typography sx={{ fontSize: 12, fontWeight: 600, mb: 0.75 }}>
+            How cardinality is determined
+          </Typography>
+          <Stack spacing={0.5} sx={{ fontSize: 11, color: "text.secondary" }}>
+            <Typography sx={{ fontSize: "inherit" }}>
+              • <strong>1:N (One-to-Many)</strong>: Link a non-unique FK column on
+              this child table (e.g. <code>posts.user_id</code> →{" "}
+              <code>users.id</code>).
+            </Typography>
+            <Typography sx={{ fontSize: "inherit" }}>
+              • <strong>1:1 (One-to-One)</strong>: Mark the source column as{" "}
+              <strong>Unique</strong> first (e.g. <code>profiles.user_id</code>{" "}
+              → <code>users.id</code>).
+            </Typography>
+            <Typography sx={{ fontSize: "inherit" }}>
+              • <strong>N:M (Many-to-Many)</strong>: Create a join table (e.g.{" "}
+              <code>post_tags</code>) and add two <code>1:N</code> links from it.
+            </Typography>
+          </Stack>
+        </Box>
 
         {/* Source column */}
         <Controller
@@ -142,18 +191,38 @@ export function AddRelationshipDialog({
                 variant="caption"
                 sx={{ mb: 0.5, fontWeight: 600, color: "text.secondary" }}
               >
-                Source column on <code>{tableName}</code> *
+                Source column on <code>{tableName}</code> (child FK) *
               </Typography>
               {availableColumns.length > 0 ? (
                 <Select {...field} displayEmpty disabled={isSubmitting}>
                   <MenuItem value="" disabled>
-                    <em>Select column</em>
+                    <em>Select foreign key column (e.g. user_id)</em>
                   </MenuItem>
-                  {availableColumns.map((col) => (
-                    <MenuItem key={col} value={col}>
-                      {col}
-                    </MenuItem>
-                  ))}
+                  {availableColumns.map((col) => {
+                    const colInfo = currentTableObj?.columns.find(
+                      (c) => c.name === col,
+                    );
+                    return (
+                      <MenuItem key={col} value={col}>
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          sx={{ alignItems: "center", width: "100%", justifyContent: "space-between" }}
+                        >
+                          <span>{col}</span>
+                          {colInfo && (
+                            <Typography
+                              component="span"
+                              sx={{ fontSize: 11, color: "text.disabled", typography: "code" }}
+                            >
+                              {colInfo.type}
+                              {colInfo.key ? ` · ${colInfo.key.toUpperCase()}` : ""}
+                            </Typography>
+                          )}
+                        </Stack>
+                      </MenuItem>
+                    );
+                  })}
                 </Select>
               ) : (
                 <TextField
@@ -176,6 +245,16 @@ export function AddRelationshipDialog({
           )}
         />
 
+        {sourceColumn === "id" && (
+          <Alert severity="warning" sx={{ py: 0.5, fontSize: 12 }}>
+            Linking <code>{tableName}.id</code> requires every row in{" "}
+            <code>{tableName}</code> to match an existing ID in the target table.
+            For a standard <strong>1:N</strong> or <strong>1:1</strong> relation,
+            create a dedicated column like <code>user_id</code> on the child
+            table first.
+          </Alert>
+        )}
+
         {/* Target table + column side by side */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
           <Box>
@@ -188,20 +267,73 @@ export function AddRelationshipDialog({
                 display: "block",
               }}
             >
-              Target table *
+              Target table (parent) *
             </Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="e.g. users"
-              error={Boolean(errors.targetTable)}
-              helperText={errors.targetTable?.message}
-              disabled={isSubmitting}
-              slotProps={{
-                htmlInput: { autoCapitalize: "none", spellCheck: false },
-              }}
-              {...register("targetTable")}
-            />
+            {availableTables.length > 0 ? (
+              <Controller
+                control={control}
+                name="targetTable"
+                render={({ field }) => (
+                  <FormControl
+                    fullWidth
+                    size="small"
+                    error={Boolean(errors.targetTable)}
+                  >
+                    <Select
+                      {...field}
+                      displayEmpty
+                      disabled={isSubmitting}
+                      onChange={(event) => {
+                        const nextTable = event.target.value;
+                        field.onChange(nextTable);
+                        const nextObj = availableTables.find(
+                          (t) => t.name === nextTable,
+                        );
+                        const pkCol =
+                          nextObj?.columns.find((c) => c.key === "pk")?.name ??
+                          nextObj?.columns[0]?.name ??
+                          "id";
+                        setValue("targetColumn", pkCol, {
+                          shouldValidate: true,
+                        });
+                      }}
+                    >
+                      <MenuItem value="" disabled>
+                        <em>Select parent table</em>
+                      </MenuItem>
+                      {availableTables.map((t) => (
+                        <MenuItem key={t.name} value={t.name}>
+                          {t.name}
+                          {t.name === tableName ? " (self)" : ""}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                    {errors.targetTable && (
+                      <Typography
+                        variant="caption"
+                        color="error"
+                        sx={{ mt: 0.5 }}
+                      >
+                        {errors.targetTable.message}
+                      </Typography>
+                    )}
+                  </FormControl>
+                )}
+              />
+            ) : (
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="e.g. users"
+                error={Boolean(errors.targetTable)}
+                helperText={errors.targetTable?.message}
+                disabled={isSubmitting}
+                slotProps={{
+                  htmlInput: { autoCapitalize: "none", spellCheck: false },
+                }}
+                {...register("targetTable")}
+              />
+            )}
           </Box>
           <Box>
             <Typography
@@ -213,22 +345,106 @@ export function AddRelationshipDialog({
                 display: "block",
               }}
             >
-              Target column *
+              Target column (PK / Unique) *
             </Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="id"
-              error={Boolean(errors.targetColumn)}
-              helperText={errors.targetColumn?.message}
-              disabled={isSubmitting}
-              slotProps={{
-                htmlInput: { autoCapitalize: "none", spellCheck: false },
-              }}
-              {...register("targetColumn")}
-            />
+            {targetColumns.length > 0 ? (
+              <Controller
+                control={control}
+                name="targetColumn"
+                render={({ field }) => (
+                  <FormControl
+                    fullWidth
+                    size="small"
+                    error={Boolean(errors.targetColumn)}
+                  >
+                    <Select {...field} displayEmpty disabled={isSubmitting}>
+                      {targetColumns.map((col) => (
+                        <MenuItem key={col.name} value={col.name}>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ alignItems: "center", width: "100%", justifyContent: "space-between" }}
+                          >
+                            <span>{col.name}</span>
+                            <Typography
+                              component="span"
+                              sx={{ fontSize: 11, color: "text.disabled", typography: "code" }}
+                            >
+                              {col.type}
+                              {col.key ? ` · ${col.key.toUpperCase()}` : ""}
+                            </Typography>
+                          </Stack>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                    {errors.targetColumn && (
+                      <Typography
+                        variant="caption"
+                        color="error"
+                        sx={{ mt: 0.5 }}
+                      >
+                        {errors.targetColumn.message}
+                      </Typography>
+                    )}
+                  </FormControl>
+                )}
+              />
+            ) : (
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="id"
+                error={Boolean(errors.targetColumn)}
+                helperText={errors.targetColumn?.message}
+                disabled={isSubmitting}
+                slotProps={{
+                  htmlInput: { autoCapitalize: "none", spellCheck: false },
+                }}
+                {...register("targetColumn")}
+              />
+            )}
           </Box>
         </Box>
+
+        {hasTypeMismatch && (
+          <Alert severity="error" sx={{ py: 0.5, fontSize: 12 }}>
+            Type mismatch: <code>{tableName}.{sourceColumn}</code> is{" "}
+            <strong>{sourceColType}</strong>, while{" "}
+            <code>
+              {targetTable}.{targetColumn}
+            </code>{" "}
+            is <strong>{targetColType}</strong>. Both columns must have the same
+            type.
+          </Alert>
+        )}
+
+        {sourceColumn && targetTable && targetColumn && (
+          <Box
+            sx={{
+              px: 2,
+              py: 1.25,
+              borderRadius: "8px",
+              bgcolor: "background.elevated",
+              border: "1px dashed",
+              borderColor: "border.default",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 1,
+            }}
+          >
+            <Typography sx={{ fontSize: 12, typography: "code" }}>
+              {tableName}.{sourceColumn} ──► {targetTable}.{targetColumn}
+            </Typography>
+            <Chip
+              label="Child (many) → Parent (one)"
+              size="small"
+              variant="outlined"
+              sx={{ height: 22, fontSize: 11 }}
+            />
+          </Box>
+        )}
 
         {/* On Delete action */}
         <Controller
