@@ -4,14 +4,14 @@ A full-stack Backend-as-a-Service platform monorepo. It provides a NestJS API fo
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| API | [NestJS 12](https://nestjs.com) on Fastify, Prisma 7 (PostgreSQL adapter), Passport JWT, BullMQ, Zod, Swagger |
-| Web | [Next.js 16](https://nextjs.org) (App Router), React 19, MUI 9, TanStack Query, Zustand, react-hook-form |
-| Database | PostgreSQL 18 + Prisma ORM |
-| Cache / Queues | Redis 7 (sessions, rate limiting, email job queue via BullMQ) |
-| Shared | `@baas/types` — shared TypeScript types consumed by both apps |
-| Tooling | pnpm workspaces, oxlint / ESLint, Jest, Docker Compose, GitHub Actions CI |
+| Layer          | Technology                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| API            | [NestJS 12](https://nestjs.com) on Fastify, Prisma 7 (PostgreSQL adapter), Passport JWT, BullMQ, Zod, Swagger |
+| Web            | [Next.js 16](https://nextjs.org) (App Router), React 19, MUI 9, TanStack Query, Zustand, react-hook-form      |
+| Database       | PostgreSQL 18 + Prisma ORM                                                                                    |
+| Cache / Queues | Redis 7 (sessions, rate limiting, email job queue via BullMQ)                                                 |
+| Shared         | `@baas/types` — shared TypeScript types consumed by both apps                                                 |
+| Tooling        | pnpm workspaces, oxlint / ESLint, Jest, Docker Compose, GitHub Actions CI                                     |
 
 ## Repository Structure
 
@@ -90,6 +90,7 @@ RESEND_EMAIL_KEY=...
 See `.env.example` in the root repository and `app/api/.env.example` for comprehensive documentation.
 
 And `app/web/.env` with:
+
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
 NEXT_PUBLIC_ENABLE_MOCKS=false
@@ -137,14 +138,14 @@ This starts Postgres, Redis, the API (port 3000), and the web app (port 4000) wi
 
 ## Scripts (root)
 
-| Command | Description |
-|---|---|
-| `pnpm dev` | Run API and web in parallel (dev mode) |
-| `pnpm build` | Build both apps |
-| `pnpm lint` | Lint API (oxlint) and web (ESLint) |
-| `pnpm test` / `pnpm test:api` | Run API unit tests (Jest) |
-| `pnpm db:generate` | Generate Prisma client |
-| `pnpm db:migrate` | Run/create Prisma migrations |
+| Command                       | Description                            |
+| ----------------------------- | -------------------------------------- |
+| `pnpm dev`                    | Run API and web in parallel (dev mode) |
+| `pnpm build`                  | Build both apps                        |
+| `pnpm lint`                   | Lint API (oxlint) and web (ESLint)     |
+| `pnpm test` / `pnpm test:api` | Run API unit tests (Jest)              |
+| `pnpm db:generate`            | Generate Prisma client                 |
+| `pnpm db:migrate`             | Run/create Prisma migrations           |
 
 ## API Highlights
 
