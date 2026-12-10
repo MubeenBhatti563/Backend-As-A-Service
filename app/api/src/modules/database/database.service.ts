@@ -1616,9 +1616,46 @@ export class DatabaseService {
         63,
       );
 
-    await this.prisma.$executeRawUnsafe(
-      `ALTER TABLE ${quote(schema)}.${quote(tableName)} ADD CONSTRAINT ${quote(constraintName)} FOREIGN KEY (${quote(dto.sourceColumn)}) REFERENCES ${quote(schema)}.${quote(dto.targetTable)}(${quote(dto.targetColumn)}) ON DELETE ${dto.onDelete}`,
-    );
+    try {
+      await this.prisma.$executeRawUnsafe(
+        `ALTER TABLE ${quote(schema)}.${quote(tableName)} ADD CONSTRAINT ${quote(constraintName)} FOREIGN KEY (${quote(dto.sourceColumn)}) REFERENCES ${quote(schema)}.${quote(dto.targetTable)}(${quote(dto.targetColumn)}) ON DELETE ${dto.onDelete}`,
+      );
+    } catch (err: unknown) {
+      const rawMessage = err instanceof Error ? err.message : '';
+      const pgCode =
+        (err as { meta?: { code?: string }; code?: string })?.meta?.code ??
+        (err as { code?: string })?.code ??
+        (/Code:\s*`?(\w+)`?/i.exec(rawMessage)?.[1] ?? '');
+
+      if (pgCode === '23503' || rawMessage.includes('23503')) {
+        throw new BadRequestException(
+          `Existing rows in "${tableName}.${dto.sourceColumn}" contain values missing from "${dto.targetTable}.${dto.targetColumn}". Ensure "${tableName}" is the child table and existing values match "${dto.targetTable}".`,
+        );
+      }
+      if (pgCode === '42804' || rawMessage.includes('42804')) {
+        throw new BadRequestException(
+          `Column type mismatch: "${tableName}.${dto.sourceColumn}" and "${dto.targetTable}.${dto.targetColumn}" must have the exact same data type (e.g. uuid to uuid).`,
+        );
+      }
+      if (pgCode === '42830' || rawMessage.includes('42830')) {
+        throw new BadRequestException(
+          `Target column "${dto.targetTable}.${dto.targetColumn}" must have a PRIMARY KEY or UNIQUE constraint.`,
+        );
+      }
+      if (pgCode === '42710' || rawMessage.includes('42710')) {
+        throw new ConflictException(
+          `A constraint named "${constraintName}" already exists on "${tableName}".`,
+        );
+      }
+
+      const cleanMessage = rawMessage
+        .replace(/Raw query failed\. Code: `.*?`\. Message:\s*/i, '')
+        .replace(/Invalid `prisma\.\$executeRawUnsafe\(\)` invocation:\s*/i, '')
+        .trim();
+      throw new BadRequestException(
+        cleanMessage || 'Could not create foreign key relationship',
+      );
+    }
 
     return { added: true, constraint: constraintName };
   }

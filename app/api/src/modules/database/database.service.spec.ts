@@ -664,4 +664,38 @@ describe('DatabaseService', () => {
       service.executeQuery('project-1', 'user-1', 'RESET ROLE'),
     ).rejects.toThrow('Restricted statement detected');
   });
+
+  it('translates PostgreSQL foreign key constraint failures into actionable 400 errors', async () => {
+    prisma.$queryRawUnsafe
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([{ exists: true }]);
+    prisma.$executeRawUnsafe.mockRejectedValueOnce(
+      new Error('Raw query failed. Code: `23503`. Message: insert or update violates foreign key constraint'),
+    );
+
+    await expect(
+      service.addForeignKey('project-1', 'user-1', 'users', {
+        sourceColumn: 'id',
+        targetTable: 'posts',
+        targetColumn: 'id',
+        onDelete: 'NO ACTION',
+      }),
+    ).rejects.toThrow('Ensure "users" is the child table');
+
+    prisma.$queryRawUnsafe
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([{ exists: true }]);
+    prisma.$executeRawUnsafe.mockRejectedValueOnce(
+      new Error('Raw query failed. Code: `42804`. Message: foreign key constraint cannot be implemented'),
+    );
+
+    await expect(
+      service.addForeignKey('project-1', 'user-1', 'posts', {
+        sourceColumn: 'user_id',
+        targetTable: 'users',
+        targetColumn: 'id',
+        onDelete: 'CASCADE',
+      }),
+    ).rejects.toThrow('Column type mismatch');
+  });
 });
