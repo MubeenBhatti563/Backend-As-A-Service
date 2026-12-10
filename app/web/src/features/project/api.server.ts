@@ -3,8 +3,13 @@ import { cookies } from "next/headers";
 import API_ENDPOINTS from "@/config/endpoints";
 import type { ProjectOverviewData, ProjectUsageData } from "@baas/types";
 
+// Server Components run inside the web container in Docker, where localhost is
+// the web container itself. Keep the browser URL public, and use the internal
+// service URL for server-to-server requests when one is configured.
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3000/api/v1"
+  process.env.API_INTERNAL_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://127.0.0.1:3000/api/v1"
 ).replace(/\/$/, "");
 
 /** Authenticated, request-deduplicated project overview fetch for Server Components. */

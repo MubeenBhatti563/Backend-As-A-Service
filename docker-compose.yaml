@@ -150,6 +150,10 @@ services:
       - 4000:4000
     env_file:
       - ./app/web/.env
+    environment:
+      # Server-side Next.js fetches use Docker DNS; browser requests keep using
+      # NEXT_PUBLIC_API_URL, which resolves through the published host port.
+      API_INTERNAL_URL: http://api:3000/api/v1
 
     networks:
       - baas-network

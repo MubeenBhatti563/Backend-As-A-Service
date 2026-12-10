@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const apiBaseUrl =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://localhost:3000/api/v1";
+// The proxy executes on the server, so Docker deployments must use the API
+// service hostname rather than the browser-facing localhost URL.
+const apiBaseUrl = (
+  process.env.API_INTERNAL_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:3000/api/v1"
+).replace(/\/$/, "");
 
 export async function proxy(request: NextRequest) {
   const sessionCookie = request.cookies.get("sessionId");

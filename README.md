@@ -95,6 +95,13 @@ NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
 NEXT_PUBLIC_ENABLE_MOCKS=false
 ```
 
+`NEXT_PUBLIC_API_URL` is the browser-facing API address. For server-side
+requests from the web app, set `API_INTERNAL_URL` when the web and API run in
+separate containers (Docker Compose configures it as
+`http://api:3000/api/v1`). When running both apps directly on the host, the web
+server falls back to `NEXT_PUBLIC_API_URL`; make sure the API is running on
+port 3000.
+
 ### 3. Start infrastructure
 
 ```bash
