@@ -1,4 +1,5 @@
 import type { ApiResponse } from "@baas/types";
+import API_ENDPOINTS from "@/config/endpoints";
 import apiClient from "@/lib/api-client";
 import type { Bucket, StorageSettings } from "./types";
 import type { FileEntry } from "./browser/types";
@@ -8,13 +9,11 @@ interface FileListResponse {
   nextCursor: string | null;
 }
 
-function projectStoragePath(projectId: string) {
-  return `/project/${encodeURIComponent(projectId)}/storage`;
-}
+const { STORAGE } = API_ENDPOINTS;
 
 export async function fetchStorageSettings(projectId: string) {
   const response = (await apiClient.get(
-    `${projectStoragePath(projectId)}/settings`,
+    STORAGE.SETTINGS(projectId),
   )) as unknown as ApiResponse<StorageSettings>;
   return response.data;
 }
@@ -24,7 +23,7 @@ export async function updateStorageSettings(
   settings: StorageSettings,
 ) {
   const response = (await apiClient.patch(
-    `${projectStoragePath(projectId)}/settings`,
+    STORAGE.SETTINGS(projectId),
     settings,
   )) as unknown as ApiResponse<StorageSettings>;
   return response.data;
@@ -32,7 +31,7 @@ export async function updateStorageSettings(
 
 export async function fetchStorageBuckets(projectId: string) {
   const response = (await apiClient.get(
-    `${projectStoragePath(projectId)}/buckets`,
+    STORAGE.BUCKETS(projectId),
   )) as unknown as ApiResponse<Bucket[]>;
   return response.data;
 }
@@ -43,7 +42,7 @@ export async function updateStorageBucketAccess(
   access: Bucket["access"],
 ) {
   const response = (await apiClient.patch(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}/access`,
+    STORAGE.BUCKET_ACCESS(projectId, bucketId),
     { access },
   )) as unknown as ApiResponse<{ id: string; access: Bucket["access"] }>;
   return response.data;
@@ -51,16 +50,14 @@ export async function updateStorageBucketAccess(
 
 export async function createStorageBucket(projectId: string, name: string) {
   const response = (await apiClient.post(
-    `${projectStoragePath(projectId)}/buckets`,
+    STORAGE.BUCKETS(projectId),
     { name },
   )) as unknown as ApiResponse<Bucket>;
   return response.data;
 }
 
 export async function deleteStorageBucket(projectId: string, bucketId: string) {
-  await apiClient.delete(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}`,
-  );
+  await apiClient.delete(STORAGE.BUCKET(projectId, bucketId));
 }
 
 export async function fetchStorageFiles(
@@ -69,7 +66,7 @@ export async function fetchStorageFiles(
   options: { query?: string; cursor?: string } = {},
 ) {
   const response = (await apiClient.get(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}/files`,
+    STORAGE.FILES(projectId, bucketId),
     {
       params: {
         limit: 100,
@@ -89,7 +86,7 @@ export async function uploadStorageFile(
   const form = new FormData();
   form.append("file", file);
   const response = (await apiClient.post(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}/files`,
+    STORAGE.FILES(projectId, bucketId),
     form,
     {
       headers: { "Content-Type": "multipart/form-data" },
@@ -105,7 +102,7 @@ export async function downloadStorageFile(
   fileId: string,
 ) {
   return (await apiClient.get(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}/download`,
+    STORAGE.FILE_DOWNLOAD(projectId, bucketId, fileId),
     { responseType: "blob", timeout: 120_000 },
   )) as unknown as Blob;
 }
@@ -115,9 +112,7 @@ export async function deleteStorageFile(
   bucketId: string,
   fileId: string,
 ) {
-  await apiClient.delete(
-    `${projectStoragePath(projectId)}/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`,
-  );
+  await apiClient.delete(STORAGE.FILE(projectId, bucketId, fileId));
 }
 
 export function getPublicStorageFileUrl(
@@ -129,5 +124,5 @@ export function getPublicStorageFileUrl(
   const base = cdnBaseUrl
     ? `${cdnBaseUrl.replace(/\/+$/, "")}/api/v1`
     : apiBase;
-  return `${base}/storage/public/${encodeURIComponent(bucketId)}/${encodeURIComponent(fileId)}`;
+  return `${base}${STORAGE.PUBLIC_FILE(bucketId, fileId)}`;
 }

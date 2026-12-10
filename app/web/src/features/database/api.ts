@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import API_ENDPOINTS from '@/config/endpoints';
 import type {
   DatabaseIndexesResponse,
   DatabaseOverview,
@@ -30,34 +31,34 @@ async function getData<T>(path: string): Promise<T | null> {
 }
 
 export function getDatabaseOverview(projectId: string): Promise<DatabaseOverview | null> {
-  return getData<DatabaseOverview>(`/project/${encodeURIComponent(projectId)}/database`);
+  return getData<DatabaseOverview>(API_ENDPOINTS.DATABASE.OVERVIEW(projectId));
 }
 
 export function getDatabaseIndexes(projectId: string): Promise<DatabaseIndexesResponse | null> {
-  return getData<DatabaseIndexesResponse>(`/project/${encodeURIComponent(projectId)}/database/indexes`);
+  return getData<DatabaseIndexesResponse>(API_ENDPOINTS.DATABASE.INDEXES(projectId));
 }
 
 export function getDatabaseRelationships(projectId: string): Promise<RelationshipsData | null> {
-  return getData<RelationshipsData>(`/project/${encodeURIComponent(projectId)}/database/relationships`);
+  return getData<RelationshipsData>(API_ENDPOINTS.DATABASE.RELATIONSHIPS(projectId));
 }
 
 export function getTableDetail(projectId: string, tableName: string): Promise<TableDetail | null> {
-  return getData<TableDetail>(`/project/${encodeURIComponent(projectId)}/database/tables/${encodeURIComponent(tableName)}`);
+  return getData<TableDetail>(API_ENDPOINTS.DATABASE.TABLE(projectId, tableName));
 }
 
 export function getTableStructure(projectId: string, tableName: string): Promise<TableStructureResponse | null> {
-  return getData<TableStructureResponse>(`/project/${encodeURIComponent(projectId)}/database/tables/${encodeURIComponent(tableName)}/structure`);
+  return getData<TableStructureResponse>(API_ENDPOINTS.DATABASE.TABLE_STRUCTURE(projectId, tableName));
 }
 
 export function getTableRelationships(projectId: string, tableName: string): Promise<TableRelationshipsResponse | null> {
-  return getData<TableRelationshipsResponse>(`/project/${encodeURIComponent(projectId)}/database/tables/${encodeURIComponent(tableName)}/relationships`);
+  return getData<TableRelationshipsResponse>(API_ENDPOINTS.DATABASE.TABLE_RELATIONSHIPS(projectId, tableName));
 }
 
 export function getTableIndexes(projectId: string, tableName: string): Promise<TableIndexesResponse | null> {
-  return getData<TableIndexesResponse>(`/project/${encodeURIComponent(projectId)}/database/tables/${encodeURIComponent(tableName)}/indexes`);
+  return getData<TableIndexesResponse>(API_ENDPOINTS.DATABASE.TABLE_INDEXES(projectId, tableName));
 }
 
 export function getTablePolicies(projectId: string, tableName: string): Promise<TablePoliciesResponse | null> {
-  return getData<TablePoliciesResponse>(`/project/${encodeURIComponent(projectId)}/database/tables/${encodeURIComponent(tableName)}/policies`);
+  return getData<TablePoliciesResponse>(API_ENDPOINTS.DATABASE.TABLE_POLICIES(projectId, tableName));
 }
 

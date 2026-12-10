@@ -1,4 +1,9 @@
-import { ACCOUNT_ROUTES, ROUTES } from "@/config/routes";
+import API_ENDPOINTS from "@/config/endpoints";
+import {
+  ACCOUNT_ROUTES,
+  PROJECT_WORKSPACE_ROUTES,
+  ROUTES,
+} from "@/config/routes";
 
 export const PROJECT_ROUTES = {
   accountHome: ACCOUNT_ROUTES.projects,
@@ -8,26 +13,26 @@ export const PROJECT_ROUTES = {
   login: ROUTES.signIn,
   /** Everything under /dashboard/projects/[id]. */
   forProject: (id: string) => {
-    const base = `/dashboard/projects/${id}`;
+    const routes = PROJECT_WORKSPACE_ROUTES.forProject(id);
     return {
-      overview: base,
-      database: `${base}/database`,
-      auth: `${base}/auth`,
-      apiEndpoints: `${base}/api-endpoints`,
-      storage: `${base}/storage`,
-      realtime: `${base}/realtime`,
-      functions: `${base}/functions`,
-      ai: `${base}/ai`,
-      logs: `${base}/logs`,
-      usage: `${base}/usage`,
-      settings: `${base}/settings`,
+      overview: routes.overview,
+      database: routes.database,
+      auth: routes.auth,
+      apiEndpoints: routes.apiEndpoints,
+      storage: routes.storage,
+      realtime: routes.realtime,
+      functions: routes.functions,
+      ai: routes.ai,
+      logs: routes.logs,
+      usage: routes.usage,
+      settings: routes.settings,
       // quick-start shortcuts
-      createTable: `${base}/database`,
-      addUser: `${base}/auth/users/new`,
-      uploadFile: `${base}/storage/upload`,
-      createFunction: `${base}/functions/new`,
-      sqlEditor: `${base}/database/sql-editor`,
-      generateWithAi: `${base}/ai`,
+      createTable: routes.database,
+      addUser: `${routes.auth}/users/new`,
+      uploadFile: `${routes.storage}/upload`,
+      createFunction: `${routes.functions}/new`,
+      sqlEditor: routes.sqlEditor,
+      generateWithAi: routes.ai,
     } as const;
   },
 } as const;
@@ -84,4 +89,4 @@ export const PROJECT_COMING_SOON_SECTIONS = [
 ] as const;
 
 /** Called by the user menu. Replace with your own auth call. */
-export const LOGOUT_ENDPOINT = "/api/v1/auth/logout";
+export const LOGOUT_ENDPOINT = `/api/v1${API_ENDPOINTS.AUTH.LOGOUT}`;

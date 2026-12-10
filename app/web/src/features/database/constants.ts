@@ -1,3 +1,5 @@
+import { DATABASE_ROUTES } from "@/config/routes";
+
 /**
  * Figma surface colour (#0E131F) used by the sidebar, search inputs and the
  * data grid. It has no matching token in theme.ts (background.main is #0e111a),
@@ -11,17 +13,10 @@ export const SURFACE = "#0E131F";
  */
 export const CANVAS = "#060913";
 
-export const projectDatabaseBase = (projectId: string) =>
-  `/dashboard/projects/${projectId}/database`;
+export const projectDatabaseBase = DATABASE_ROUTES.base;
 
-export const projectTablesBase = (projectId: string) =>
-  `/dashboard/projects/${projectId}/database/tables`;
+export const projectTablesBase = DATABASE_ROUTES.tables;
 
-export const tableDetailHref = (projectId: string, tableName: string) =>
-  `${projectTablesBase(projectId)}/${encodeURIComponent(tableName)}`;
+export const tableDetailHref = DATABASE_ROUTES.tableDetail;
 
-export const tableSectionHref = (
-  projectId: string,
-  tableName: string,
-  section: "" | "structure" | "relationships" | "indexes" | "policies",
-) => `${tableDetailHref(projectId, tableName)}${section ? `/${section}` : ""}`;
+export const tableSectionHref = DATABASE_ROUTES.tableSection;

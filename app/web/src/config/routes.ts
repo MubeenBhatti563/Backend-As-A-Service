@@ -1,6 +1,8 @@
 // config/routes.ts
-// ONE place for every link on the page. Change a value here and every
-// nav item, button and footer link that uses it updates.
+// ONE place for every link and Next.js App Router path in the web app.
+// Change a value here and every nav item, button, and footer link updates.
+
+const enc = (value: string) => encodeURIComponent(value);
 
 /** ids of the on-page sections (used both as `id=` and as `#hash` links) */
 export const SECTION_IDS = {
@@ -42,9 +44,12 @@ export const ROUTES = {
   status: NOT_BUILT_YET, // → "/status"
 
   /* auth / conversion */
-  signIn: "/auth/login", // → "/sign-in"
-  deployFree: "/auth/register", // → "/signup"
-  signUp: "/auth/register", // → "/signup"
+  signIn: "/auth/login",
+  deployFree: "/auth/register",
+  signUp: "/auth/register",
+  forgotPassword: "/auth/forgot-password",
+  resetPassword: "/auth/reset-password",
+  verifyEmail: "/auth/verify-email",
   sessionExpired: "/auth/session-expired",
   contactSales: anchor(SECTION_IDS.top), // → "/contact"
 
@@ -56,8 +61,11 @@ export const ROUTES = {
   sla: NOT_BUILT_YET, // → "/sla"
   compliance: NOT_BUILT_YET, // → "/compliance"
 
-  /* Dashboard related */
+  /* Dashboard & top-level app pages */
+  dashboardOverview: "/dashboard",
   dashboard: "/dashboard/projects",
+  help: "/help",
+  upgrade: "/upgrade",
 } as const;
 
 /** Third-party links. Replace the placeholders with the real URLs. */
@@ -70,6 +78,7 @@ export const EXTERNAL_LINKS = {
 // Every link used by the account screens lives here – change a route in one place.
 export const ACCOUNT_ROUTES = {
   home: "/",
+  dashboard: "/dashboard",
   projects: "/dashboard/projects",
   usage: "/dashboard/billing",
   billing: "/dashboard/billing",
@@ -79,7 +88,68 @@ export const ACCOUNT_ROUTES = {
   docs: "/docs",
   help: "/help",
   quickstart: "/docs/quickstart",
-  project: (id: string) => `/dashboard/projects/${id}`,
+  project: (id: string) => `/dashboard/projects/${enc(id)}`,
+} as const;
+
+export const DATABASE_ROUTES = {
+  base: (projectId: string) => `/dashboard/projects/${enc(projectId)}/database`,
+  sqlEditor: (projectId: string) =>
+    `/dashboard/projects/${enc(projectId)}/database/sql-editor`,
+  indexes: (projectId: string) =>
+    `/dashboard/projects/${enc(projectId)}/database/indexes`,
+  relationships: (projectId: string) =>
+    `/dashboard/projects/${enc(projectId)}/database/relationships`,
+  tables: (projectId: string) =>
+    `/dashboard/projects/${enc(projectId)}/database/tables`,
+  tableDetail: (projectId: string, tableName: string) =>
+    `/dashboard/projects/${enc(projectId)}/database/tables/${enc(tableName)}`,
+  tableSection: (
+    projectId: string,
+    tableName: string,
+    section: "" | "structure" | "relationships" | "indexes" | "policies",
+  ) =>
+    `/dashboard/projects/${enc(projectId)}/database/tables/${enc(tableName)}${section ? `/${section}` : ""}`,
+} as const;
+
+export const STORAGE_ROUTES = {
+  buckets: (projectId: string) =>
+    `/dashboard/projects/${enc(projectId)}/storage`,
+  bucket: (projectId: string, bucketId: string) =>
+    `/dashboard/projects/${enc(projectId)}/storage/${enc(bucketId)}`,
+} as const;
+
+export const PROJECT_WORKSPACE_ROUTES = {
+  forProject: (projectId: string) => {
+    const base = ACCOUNT_ROUTES.project(projectId);
+    return {
+      overview: base,
+      database: DATABASE_ROUTES.base(projectId),
+      sqlEditor: DATABASE_ROUTES.sqlEditor(projectId),
+      databaseIndexes: DATABASE_ROUTES.indexes(projectId),
+      databaseRelationships: DATABASE_ROUTES.relationships(projectId),
+      databaseTables: DATABASE_ROUTES.tables(projectId),
+      databaseTable: (tableName: string) =>
+        DATABASE_ROUTES.tableDetail(projectId, tableName),
+      auth: `${base}/auth`,
+      authUser: (userId: string) => `${base}/auth/${enc(userId)}`,
+      apiEndpoints: `${base}/api-endpoints`,
+      storage: STORAGE_ROUTES.buckets(projectId),
+      storageBucket: (bucketId: string) =>
+        STORAGE_ROUTES.bucket(projectId, bucketId),
+      realtime: `${base}/realtime`,
+      functions: `${base}/functions`,
+      ai: `${base}/ai`,
+      logs: `${base}/logs`,
+      usage: `${base}/usage`,
+      settings: `${base}/settings`,
+      settingsSection: (section: string) => `${base}/settings/${enc(section)}`,
+      settingsDangerZone: `${base}/settings/danger-zone`,
+      section: (section: string) => `${base}/${enc(section)}`,
+      // legacy table aliases mapped under [id]/tables
+      legacyTables: `${base}/tables`,
+      legacyTable: (tableId: string) => `${base}/tables/${enc(tableId)}`,
+    } as const;
+  },
 } as const;
 
 // The 3 onboarding steps. The sidebar renders this list and the step badge reads its length.

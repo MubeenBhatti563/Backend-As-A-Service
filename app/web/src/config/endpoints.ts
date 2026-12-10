@@ -8,7 +8,14 @@
 //         apiClient.post(API_ENDPOINTS.AUTH.LOGIN, payload);
 // ─────────────────────────────────────────────────────────────────────────────
 
+const enc = (value: string) => encodeURIComponent(value);
+
 export const API_ENDPOINTS = {
+  // ── Health ────────────────────────────────────────────────────────────────
+  HEALTH: {
+    CHECK: "/",
+  },
+
   // ── Auth ──────────────────────────────────────────────────────────────────
   AUTH: {
     REGISTER: "/auth/register",
@@ -24,45 +31,89 @@ export const API_ENDPOINTS = {
     FORGOT_PASSWORD: "/auth/forgot-password",
     RESET_PASSWORD: "/auth/reset-password",
     CHANGE_PASSWORD: "/auth/change-password",
+    HEARTBEAT: "/auth/heartbeat",
     GET_ALL_SESSION: "/auth/get-sessions",
-    REVOKE_SESSION: (id: string) => `/auth/revoke-session/${id}`,
+    REVOKE_SESSION: (id: string) => `/auth/revoke-session/${enc(id)}`,
     REVOKE_OTHER_SESSIONS: "/auth/revoke-other-sessions",
   },
 
-  // ── Users (future) ───────────────────────────────────────────────────────
-  // USERS: {
-  //   LIST:        '/users',
-  //   BY_ID:       (id: string) => `/users/${id}` as const,
-  //   UPDATE:      (id: string) => `/users/${id}` as const,
-  //   DELETE:      (id: string) => `/users/${id}` as const,
-  // },
-
-  // ── Projects (future) ────────────────────────────────────────────────────
-  // PROJECTS: {
-  //   LIST:        '/projects',
-  //   CREATE:      '/projects',
-  //   BY_ID:       (id: string) => `/projects/${id}` as const,
-  //   UPDATE:      (id: string) => `/projects/${id}` as const,
-  //   DELETE:      (id: string) => `/projects/${id}` as const,
-  // },
-
-  // ── Health ────────────────────────────────────────────────────────────────
-  HEALTH: {
-    CHECK: "/",
-  },
-
+  // ── Projects ──────────────────────────────────────────────────────────────
   PROJECT: {
     CREATE: "/project/create-project",
     GET_ALL: "/project/get-all-project",
     ACTIVITY: "/project/activity",
-    BY_ID: (id: string) => `/project/${id}`,
-    OVERVIEW: (id: string) => `/project/${id}/overview`,
-    USAGE: (id: string) => `/project/${id}/usage`,
+    BY_ID: (id: string) => `/project/${enc(id)}`,
+    OVERVIEW: (id: string) => `/project/${enc(id)}/overview`,
+    USAGE: (id: string) => `/project/${enc(id)}/usage`,
   },
 
+  // ── Plans ─────────────────────────────────────────────────────────────────
   PLAN: {
     MY_PLAN: "/plan/my-plan",
     ALL_PLANS: "/plan/plans",
+  },
+
+  // ── Project Database & SQL Editor ─────────────────────────────────────────
+  DATABASE: {
+    OVERVIEW: (projectId: string) => `/project/${enc(projectId)}/database`,
+    INDEXES: (projectId: string) =>
+      `/project/${enc(projectId)}/database/indexes`,
+    RELATIONSHIPS: (projectId: string) =>
+      `/project/${enc(projectId)}/database/relationships`,
+    QUERY: (projectId: string) => `/project/${enc(projectId)}/database/query`,
+    TABLES: (projectId: string) => `/project/${enc(projectId)}/database/tables`,
+    TABLE: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}`,
+    TABLE_ROWS: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/rows`,
+    TABLE_ROW: (projectId: string, tableName: string, rowId: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/rows/${enc(rowId)}`,
+    TABLE_ROWS_DELETE_MANY: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/rows/delete-many`,
+    TABLE_FK_OPTIONS: (
+      projectId: string,
+      tableName: string,
+      columnName: string,
+    ) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/foreign-key-options/${enc(columnName)}`,
+    TABLE_STRUCTURE: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/structure`,
+    TABLE_COLUMNS: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/columns`,
+    TABLE_COLUMN: (projectId: string, tableName: string, columnName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/columns/${enc(columnName)}`,
+    TABLE_RELATIONSHIPS: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/relationships`,
+    TABLE_INDEXES: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/indexes`,
+    TABLE_INDEX: (projectId: string, tableName: string, indexName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/indexes/${enc(indexName)}`,
+    TABLE_RLS: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/rls`,
+    TABLE_POLICIES: (projectId: string, tableName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/policies`,
+    TABLE_POLICY: (projectId: string, tableName: string, policyName: string) =>
+      `/project/${enc(projectId)}/database/tables/${enc(tableName)}/policies/${enc(policyName)}`,
+  },
+
+  // ── Project Storage & MinIO ───────────────────────────────────────────────
+  STORAGE: {
+    SETTINGS: (projectId: string) =>
+      `/project/${enc(projectId)}/storage/settings`,
+    BUCKETS: (projectId: string) =>
+      `/project/${enc(projectId)}/storage/buckets`,
+    BUCKET: (projectId: string, bucketId: string) =>
+      `/project/${enc(projectId)}/storage/buckets/${enc(bucketId)}`,
+    BUCKET_ACCESS: (projectId: string, bucketId: string) =>
+      `/project/${enc(projectId)}/storage/buckets/${enc(bucketId)}/access`,
+    FILES: (projectId: string, bucketId: string) =>
+      `/project/${enc(projectId)}/storage/buckets/${enc(bucketId)}/files`,
+    FILE: (projectId: string, bucketId: string, fileId: string) =>
+      `/project/${enc(projectId)}/storage/buckets/${enc(bucketId)}/files/${enc(fileId)}`,
+    FILE_DOWNLOAD: (projectId: string, bucketId: string, fileId: string) =>
+      `/project/${enc(projectId)}/storage/buckets/${enc(bucketId)}/files/${enc(fileId)}/download`,
+    PUBLIC_FILE: (bucketId: string, fileId: string) =>
+      `/storage/public/${enc(bucketId)}/${enc(fileId)}`,
   },
 } as const;
 
