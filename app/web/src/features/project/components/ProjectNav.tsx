@@ -30,6 +30,7 @@ export type ProjectNavKey =
   | "ai"
   | "logs"
   | "usage"
+  | "docs"
   | "settings";
 
 interface NavEntry {
@@ -158,9 +159,10 @@ export function ProjectNav({
 
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         <NavItem
-          href={PROJECT_ROUTES.docs}
+          href={`${routes.overview}/docs`}
           icon={IconBook}
           label="Documentation"
+          active={activeKey === "docs"}
           onClick={onNavigate}
         />
         <NavItem

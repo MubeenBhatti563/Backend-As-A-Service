@@ -56,6 +56,7 @@ const SEGMENT_TO_KEY: Record<string, ProjectNavKey> = {
   ai: "ai",
   logs: "logs",
   usage: "usage",
+  docs: "docs",
   settings: "settings",
 };
 
