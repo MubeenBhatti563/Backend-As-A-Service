@@ -13,7 +13,7 @@ import { PROJECT_ROUTES } from "../constants";
 import { MOBILE } from "../styles";
 import type { ProjectNavKey } from "./ProjectNav";
 
-const TABS: { key: ProjectNavKey; label: string; icon: Icon }[] = [
+const TABS: { key: Exclude<ProjectNavKey, "docs">; label: string; icon: Icon }[] = [
   { key: "overview", label: "Overview", icon: IconLayoutDashboard },
   { key: "database", label: "Database", icon: IconDatabase },
   { key: "auth", label: "API", icon: IconKey },
@@ -79,7 +79,7 @@ export function MobileBottomNav({
           </Typography>
         </Box>
       ))}
-      <ButtonBase onClick={onMoreClick} aria-label="More" sx={tabSx(false)}>
+      <ButtonBase onClick={onMoreClick} aria-label="More" aria-current={activeKey === "docs" ? "page" : undefined} sx={tabSx(activeKey === "docs")}>
         <IconMenu2 size={18} aria-hidden />
         <Typography component="span" className="label">
           More

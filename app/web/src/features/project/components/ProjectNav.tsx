@@ -34,7 +34,7 @@ export type ProjectNavKey =
   | "settings";
 
 interface NavEntry {
-  key: ProjectNavKey;
+  key: Exclude<ProjectNavKey, "docs">;
   label: string;
   icon: Icon;
 }
