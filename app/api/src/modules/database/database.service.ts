@@ -20,6 +20,10 @@ import type {
   ExecuteQueryResult,
 } from '@baas/types';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import {
+  tenantAnonRoleName,
+  tenantServiceRoleName,
+} from '../../common/utils/tenant-database-role.util';
 import type {
   AddColumnDto,
   CreateIndexDto,
@@ -880,14 +884,21 @@ export class DatabaseService {
         `${quote(column.name)} ${SQL_TYPES[column.type]}${defaultSql}${column.nullable ? '' : ' NOT NULL'}${uniqueSql}${fkSql}`,
       );
     }
-    await this.prisma.$executeRawUnsafe(
-      `CREATE TABLE ${quote(project.schemaName)}.${quote(dto.name)} (${definitions.join(', ')})`,
-    );
-    if (dto.enableRls) {
-      await this.prisma.$executeRawUnsafe(
-        `ALTER TABLE ${quote(project.schemaName)}.${quote(dto.name)} ENABLE ROW LEVEL SECURITY`,
+    const anonRole = quote(tenantAnonRoleName(project.schemaName));
+    const serviceRole = quote(tenantServiceRoleName(project.schemaName));
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `CREATE TABLE ${quote(project.schemaName)}.${quote(dto.name)} (${definitions.join(', ')})`,
       );
-    }
+      await tx.$executeRawUnsafe(
+        `GRANT SELECT, INSERT, UPDATE, DELETE ON ${quote(project.schemaName)}.${quote(dto.name)} TO ${anonRole}, ${serviceRole}`,
+      );
+      if (dto.enableRls) {
+        await tx.$executeRawUnsafe(
+          `ALTER TABLE ${quote(project.schemaName)}.${quote(dto.name)} ENABLE ROW LEVEL SECURITY`,
+        );
+      }
+    });
     return { name: dto.name };
   }
 
@@ -1625,7 +1636,8 @@ export class DatabaseService {
       const pgCode =
         (err as { meta?: { code?: string }; code?: string })?.meta?.code ??
         (err as { code?: string })?.code ??
-        (/Code:\s*`?(\w+)`?/i.exec(rawMessage)?.[1] ?? '');
+        /Code:\s*`?(\w+)`?/i.exec(rawMessage)?.[1] ??
+        '';
 
       if (pgCode === '23503' || rawMessage.includes('23503')) {
         throw new BadRequestException(
@@ -1985,6 +1997,7 @@ export class DatabaseService {
     );
     if (tableMeta.length === 0) throw new NotFoundException('Table not found');
 
+    const anonRoleName = tenantAnonRoleName(project.schemaName);
     const policies = await this.prisma.$queryRawUnsafe<
       Array<{
         name: string;
@@ -2021,9 +2034,13 @@ export class DatabaseService {
         name: p.name,
         command: (p.command === '*' ? 'ALL' : p.command) as PolicyCommand,
         roles: Array.isArray(p.roles)
-          ? p.roles
+          ? p.roles.map((role) => (role === anonRoleName ? 'anon' : role))
           : typeof p.roles === 'string'
-            ? p.roles.replace(/[{}]/g, '').split(',').filter(Boolean)
+            ? p.roles
+                .replace(/[{}]/g, '')
+                .split(',')
+                .filter(Boolean)
+                .map((role) => (role === anonRoleName ? 'anon' : role))
             : ['public'],
         using: p.using ?? null,
         withCheck: p.withCheck ?? null,
@@ -2050,8 +2067,14 @@ export class DatabaseService {
         throw new BadRequestException(`Invalid role identifier "${r}"`);
       }
     }
+    const anonRoleName = tenantAnonRoleName(project.schemaName);
     const rolesSql = rolesList
-      .map((r) => (r.toLowerCase() === 'public' ? 'PUBLIC' : quote(r)))
+      .map((role) => {
+        const normalized = role.toLowerCase();
+        if (normalized === 'public') return 'PUBLIC';
+        if (normalized === 'anon') return quote(anonRoleName);
+        return quote(role);
+      })
       .join(', ');
 
     let usingSql = '';

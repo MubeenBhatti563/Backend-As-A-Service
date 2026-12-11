@@ -14,6 +14,17 @@ describe('UsageTelemetryInterceptor', () => {
     expect(telemetry.recordProjectRequest).toHaveBeenCalledWith('project-1');
 
     telemetry.recordProjectRequest.mockClear();
+    const apiKeyContext = {
+      switchToHttp: () => ({
+        getRequest: () => ({ params: { projectId: 'untrusted-path-id' }, apiKeyContext: { projectId: 'key-bound-project' } }),
+        getResponse: () => response,
+      }),
+    } as never;
+    interceptor.intercept(apiKeyContext, { handle: () => of({ ok: true }) } as never).subscribe();
+    await Promise.resolve();
+    expect(telemetry.recordProjectRequest).toHaveBeenCalledWith('key-bound-project');
+
+    telemetry.recordProjectRequest.mockClear();
     const contextWithId = {
       switchToHttp: () => ({ getRequest: () => ({ params: { id: 'project-from-id' } }), getResponse: () => response }),
     } as never;

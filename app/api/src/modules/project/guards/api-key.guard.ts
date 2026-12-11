@@ -1,0 +1,101 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
+import { hashToken } from '@baas/crypto-utils';
+import { PrismaService } from '../../../infra/prisma/prisma.service';
+import type { ApiKeyContext } from '../api-key-context';
+
+const API_KEY_PATTERN = /^(pk|sk)_live_[a-f0-9]{64}$/;
+const LAST_USED_UPDATE_INTERVAL_MS = 60_000;
+
+@Injectable()
+export class ApiKeyGuard implements CanActivate {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context
+      .switchToHttp()
+      .getRequest<FastifyRequest & { apiKeyContext?: ApiKeyContext }>();
+    const keyHeader = request.headers['x-api-key'];
+    if (typeof keyHeader !== 'string' || !API_KEY_PATTERN.test(keyHeader)) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    const key = await this.prisma.apiKey.findUnique({
+      where: { keyHash: hashToken(keyHeader) },
+      select: {
+        id: true,
+        projectId: true,
+        role: true,
+        status: true,
+        revokedAt: true,
+        expiresAt: true,
+        lastUsedAt: true,
+        project: {
+          select: {
+            id: true,
+            schemaName: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    const expectedRole = keyHeader.startsWith('pk_') ? 'anon' : 'service';
+    const now = new Date();
+    if (
+      !key ||
+      key.revokedAt !== null ||
+      key.status !== 'ACTIVE' ||
+      key.role !== expectedRole ||
+      (key.expiresAt !== null && key.expiresAt <= now)
+    ) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    const params = request.params;
+    if (
+      params &&
+      typeof params === 'object' &&
+      'projectId' in params &&
+      typeof params.projectId === 'string' &&
+      params.projectId !== key.project.id
+    ) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    if (key.project.status !== 'ACTIVE') {
+      throw new ServiceUnavailableException(
+        'Project is not active and cannot serve API requests',
+      );
+    }
+
+    if (
+      key.lastUsedAt === null ||
+      now.getTime() - key.lastUsedAt.getTime() >= LAST_USED_UPDATE_INTERVAL_MS
+    ) {
+      await this.prisma.apiKey.updateMany({
+        where: {
+          id: key.id,
+          status: 'ACTIVE',
+          revokedAt: null,
+        },
+        data: { lastUsedAt: now },
+      });
+    }
+
+    request.apiKeyContext = {
+      projectId: key.project.id,
+      schemaName: key.project.schemaName,
+      role: key.role,
+      apiKeyId: key.id,
+    };
+
+    return true;
+  }
+}

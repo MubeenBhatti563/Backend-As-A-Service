@@ -85,7 +85,22 @@ Row-Level Security enforces authorization directly at the database engine level.
 > [!WARNING]
 > When Row-Level Security is enabled on a PostgreSQL table without any defined policies, PostgreSQL denies all reads and writes to non-superusers by default. The dashboard displays an explicit warning alert prompting users to create at least one policy.
 
-### C. Policy Management (CRUD)
+### C. API-key roles and claims
+
+Each tenant schema has a dedicated `anon_<schema>` database role with
+`NOBYPASSRLS` and a dedicated `service_<schema>` role with `BYPASSRLS`.
+Both roles receive only tenant-schema DML privileges. The tenant owner role is
+`NOINHERIT`, so it must explicitly switch to one of these roles per request.
+The API-key RLS context
+sets the transaction-local database role, tenant-only `search_path`, and
+`request.jwt.claims`/`request.jwt.claim.role`; `request.jwt.claim.sub` is empty.
+The Database UI's logical `anon` policy role maps to the schema-specific anon
+role. `auth.role()` and `auth.jwt()` read these claims, while `auth.uid()`
+returns `NULL` because end-user JWT validation and identity claims are not
+implemented yet. Do not use `auth.uid()` ownership policies until that support
+is added.
+
+### D. Policy Management (CRUD)
 
 - **Catalog Introspection**: `GET /project/:id/database/tables/:tableName/policies`
   Queries `pg_policies` with explicit casting to ensure Prisma deserialization:
@@ -118,19 +133,50 @@ Row-Level Security enforces authorization directly at the database engine level.
   DROP POLICY "<name>" ON "<schema>"."<table>";
   ```
 
-### D. Built-in Policy Presets
+### E. Built-in Policy Presets
 
 The `AddPolicyDialog` provides common architectural presets:
 
 1. **Public Read Access**: `SELECT` for `public` with `USING (true)`.
-2. **Authenticated Read**: `SELECT` for `authenticated` with `USING (true)`.
-3. **User Owns Rows**: `ALL` for `authenticated` with `USING (auth.uid() = user_id)` and `WITH CHECK (auth.uid() = user_id)`.
-4. **Authenticated Insert**: `INSERT` for `authenticated` with `WITH CHECK (true)`.
-5. **Custom**: Freeform SQL boolean expressions.
+2. **API Client Read**: `SELECT` for `anon` with `USING (true)`.
+3. **API Client Insert**: `INSERT` for `anon` with `WITH CHECK (true)`.
+4. **Custom**: Freeform SQL boolean expressions.
+
+## 4. Tenant Data REST Gateway
+
+External clients call
+`/api/v1/client/:projectId/data/:tableName` with their key in `x-api-key`.
+The guard binds the route project ID to the key's project, rejects paused
+projects with `503`, and attaches the trusted project schema and key role to
+the request. Successful requests flow through the existing daily project API
+request telemetry.
+
+| Method | Behavior |
+| ------ | -------- |
+| `GET` | List rows with optional `select`, `filters`, `order`, `limit` (default 100, maximum 500), and `offset`. |
+| `POST` | Insert a row using the JSON object of column values as the request body. |
+| `PATCH` | Update rows with `{ "filters": [...], "values": {...} }`; at least one filter is required. |
+| `DELETE` | Delete matching rows using the `filters` query parameter; at least one filter is required. |
+
+`filters` is a URL-encoded JSON array of `{ "column", "op", "value" }`
+expressions. Supported operators are `eq`, `neq`, `gt`, `gte`, `lt`, `lte`,
+`like`, `ilike`, `is`, and `in`; multiple filters are combined with `AND`.
+`order` accepts comma-separated `column.asc` or `column.desc` terms. SQL
+identifiers are validated against table metadata and values are parameterized.
+Sensitive columns (passwords, secrets, tokens, and API/private keys) cannot be
+selected, filtered, inserted, or updated through this gateway.
+
+Anon-key requests execute as the tenant's non-bypassing anon role and are
+rejected unless the target table has RLS enabled; row access is then restricted
+by its policies. Service-key requests execute as the tenant's `BYPASSRLS`
+service role. Both run in a transaction with a tenant-only `search_path` and a
+15-second statement timeout. Because
+tenant-user JWTs are not implemented, policies using `auth.uid()` cannot yet
+enforce per-user ownership; current claims contain only the API-key role.
 
 ---
 
-## 4. SQL Workspace & Query Execution Engine
+## 5. SQL Workspace & Query Execution Engine
 
 The interactive SQL Editor (`/dashboard/projects/[id]/database/sql-editor`) enables developers to run arbitrary queries directly against their tenant database schema.
 

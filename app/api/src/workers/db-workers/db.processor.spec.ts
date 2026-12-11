@@ -70,14 +70,34 @@ describe('DBProcessor', () => {
       // 1. Role creation
       expect(
         executedSqls.some((sql: string) =>
-          sql.includes(`CREATE ROLE "${sampleTenantPayload.dbRole}" WITH LOGIN PASSWORD`),
+          sql.includes(
+            `CREATE ROLE "${sampleTenantPayload.dbRole}" WITH LOGIN NOINHERIT PASSWORD`,
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        executedSqls.some(
+          (sql: string) =>
+            sql.includes(
+              `CREATE ROLE "service_${sampleTenantPayload.schemaName}" NOLOGIN`,
+            ) && sql.includes('BYPASSRLS'),
+        ),
+      ).toBe(true);
+      expect(
+        executedSqls.some(
+          (sql: string) =>
+            sql.includes(
+              `CREATE ROLE "anon_${sampleTenantPayload.schemaName}" NOLOGIN`,
+            ) && sql.includes('NOBYPASSRLS'),
         ),
       ).toBe(true);
 
       // 2. Revoke public schema access
       expect(
         executedSqls.some((sql: string) =>
-          sql.includes(`REVOKE ALL ON SCHEMA public FROM "${sampleTenantPayload.dbRole}"`),
+          sql.includes(
+            `REVOKE ALL ON SCHEMA public FROM "${sampleTenantPayload.dbRole}"`,
+          ),
         ),
       ).toBe(true);
 
@@ -111,17 +131,23 @@ describe('DBProcessor', () => {
       // 6. Default tables: users, profiles, storage_objects
       expect(
         executedSqls.some((sql: string) =>
-          sql.includes(`CREATE TABLE "${sampleTenantPayload.schemaName}"."users"`),
+          sql.includes(
+            `CREATE TABLE "${sampleTenantPayload.schemaName}"."users"`,
+          ),
         ),
       ).toBe(true);
       expect(
         executedSqls.some((sql: string) =>
-          sql.includes(`CREATE TABLE "${sampleTenantPayload.schemaName}"."profiles"`),
+          sql.includes(
+            `CREATE TABLE "${sampleTenantPayload.schemaName}"."profiles"`,
+          ),
         ),
       ).toBe(true);
       expect(
         executedSqls.some((sql: string) =>
-          sql.includes(`CREATE TABLE "${sampleTenantPayload.schemaName}"."storage_objects"`),
+          sql.includes(
+            `CREATE TABLE "${sampleTenantPayload.schemaName}"."storage_objects"`,
+          ),
         ),
       ).toBe(true);
 

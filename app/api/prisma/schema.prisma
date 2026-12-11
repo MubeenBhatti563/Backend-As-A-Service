@@ -45,9 +45,26 @@ model Project {
   activityLogs    ActivityLog[]
   storageBuckets  StorageBucket[]
   storageSettings ProjectStorageSettings?
+  envVars         ProjectEnvVar[]
 
   @@index([ownerId])
   @@map("projects")
+}
+
+model ProjectEnvVar {
+  id        String   @id @default(uuid())
+  projectId String   @map("project_id")
+  name      String   @db.VarChar(100)
+  value     String   @db.Text
+  isSecret  Boolean  @default(true) @map("is_secret")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
+  @@index([projectId])
+  @@map("project_env_vars")
 }
 
 model StorageBucket {

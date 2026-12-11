@@ -1,0 +1,195 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../infra/prisma/prisma.service';
+import {
+  tenantAnonRoleName,
+  tenantServiceRoleName,
+} from './tenant-database-role.util';
+import { withTenantRlsContext } from './tenant-rls-context.util';
+
+const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
+
+(enabled ? describe : describe.skip)(
+  'PostgreSQL tenant RLS context integration',
+  () => {
+    let prisma: PrismaService;
+    let schemaName: string;
+    let ownerRole: string;
+    let anonRole: string;
+    let serviceRole: string;
+    let currentUser: string;
+
+    beforeAll(async () => {
+      const connectionString = process.env.DATABASE_URL;
+      if (!connectionString) {
+        throw new Error(
+          'DATABASE_URL is required for PostgreSQL integration tests',
+        );
+      }
+      const databaseName = decodeURIComponent(
+        new URL(connectionString).pathname.slice(1),
+      );
+      if (!/(test|integration)/i.test(databaseName)) {
+        throw new Error(
+          'Use a dedicated test database whose name contains "test" or "integration"',
+        );
+      }
+
+      prisma = new PrismaService();
+      schemaName = `it_${randomUUID().replaceAll('-', '')}`;
+      ownerRole = `owner_${schemaName}`;
+      anonRole = tenantAnonRoleName(schemaName);
+      serviceRole = tenantServiceRoleName(schemaName);
+
+      const identity = await prisma.$queryRawUnsafe<
+        Array<{ currentUser: string }>
+      >('SELECT current_user AS "currentUser"');
+      currentUser = identity[0]?.currentUser;
+      if (!currentUser) {
+        throw new Error('Unable to determine database session role');
+      }
+
+      await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${ownerRole}" NOLOGIN NOINHERIT`,
+      );
+      await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${anonRole}" NOLOGIN NOINHERIT NOBYPASSRLS`,
+      );
+      await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${serviceRole}" NOLOGIN NOINHERIT BYPASSRLS`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT "${anonRole}", "${serviceRole}" TO "${ownerRole}"`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT "${ownerRole}" TO "${currentUser.replaceAll('"', '""')}"`,
+      );
+      await prisma.$executeRawUnsafe(
+        `CREATE SCHEMA "${schemaName}" AUTHORIZATION "${ownerRole}"`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT USAGE ON SCHEMA auth TO "${ownerRole}", "${anonRole}", "${serviceRole}"`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT USAGE ON SCHEMA "${schemaName}" TO "${anonRole}", "${serviceRole}"`,
+      );
+
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE "${ownerRole}"`);
+        await tx.$executeRawUnsafe(
+          `CREATE TABLE "${schemaName}"."items" (
+            id integer PRIMARY KEY,
+            visibility text NOT NULL
+          )`,
+        );
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "${schemaName}"."items" (id, visibility)
+           VALUES (1, 'public'), (2, 'private')`,
+        );
+        await tx.$executeRawUnsafe(
+          `ALTER TABLE "${schemaName}"."items" ENABLE ROW LEVEL SECURITY`,
+        );
+        await tx.$executeRawUnsafe(
+          `ALTER TABLE "${schemaName}"."items" FORCE ROW LEVEL SECURITY`,
+        );
+        await tx.$executeRawUnsafe(
+          `CREATE POLICY anon_public_rows ON "${schemaName}"."items"
+           FOR SELECT TO "${anonRole}"
+           USING (auth.role() = 'anon' AND visibility = 'public')`,
+        );
+        await tx.$executeRawUnsafe(
+          `GRANT SELECT ON "${schemaName}"."items" TO "${anonRole}", "${serviceRole}"`,
+        );
+      });
+    });
+
+    afterAll(async () => {
+      if (!prisma) return;
+      if (schemaName) {
+        await prisma.$executeRawUnsafe(
+          `DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`,
+        );
+      }
+      if (ownerRole && anonRole && serviceRole && currentUser) {
+        const roleRows = await prisma.$queryRawUnsafe<
+          Array<{ rolname: string }>
+        >(
+          'SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2, $3)',
+          ownerRole,
+          anonRole,
+          serviceRole,
+        );
+        const existingRoles = new Set(roleRows.map((row) => row.rolname));
+        if (existingRoles.has(ownerRole)) {
+          await prisma.$executeRawUnsafe(
+            `REVOKE "${ownerRole}" FROM "${currentUser.replaceAll('"', '""')}"`,
+          );
+        }
+        if (existingRoles.has(ownerRole) && existingRoles.has(anonRole)) {
+          await prisma.$executeRawUnsafe(
+            `REVOKE "${anonRole}" FROM "${ownerRole}"`,
+          );
+        }
+        if (existingRoles.has(ownerRole) && existingRoles.has(serviceRole)) {
+          await prisma.$executeRawUnsafe(
+            `REVOKE "${serviceRole}" FROM "${ownerRole}"`,
+          );
+        }
+        const authSchema = await prisma.$queryRawUnsafe<
+          Array<{ exists: boolean }>
+        >(
+          "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') AS exists",
+        );
+        for (const role of [anonRole, serviceRole, ownerRole]) {
+          if (!existingRoles.has(role)) continue;
+          if (authSchema[0]?.exists) {
+            await prisma.$executeRawUnsafe(
+              `REVOKE USAGE ON SCHEMA auth FROM "${role}"`,
+            );
+          }
+          await prisma.$executeRawUnsafe(`DROP ROLE IF EXISTS "${role}"`);
+        }
+      }
+      await prisma.$disconnect();
+    });
+
+    it('applies anon policies and allows service bypass with scoped claims', async () => {
+      const anonResult = await withTenantRlsContext(
+        prisma,
+        schemaName,
+        'anon',
+        async (tx) => {
+          const rows = await tx.$queryRawUnsafe<Array<{ id: number }>>(
+            'SELECT id FROM items ORDER BY id',
+          );
+          const claims = await tx.$queryRawUnsafe<
+            Array<{
+              uid: string | null;
+              role: string;
+              claims: { role: string };
+            }>
+          >(
+            'SELECT auth.uid() AS uid, auth.role() AS role, auth.jwt() AS claims',
+          );
+          return { rows, claims: claims[0] };
+        },
+      );
+      expect(anonResult.rows).toEqual([{ id: 1 }]);
+      expect(anonResult.claims).toMatchObject({
+        uid: null,
+        role: 'anon',
+        claims: { role: 'anon', sub: null },
+      });
+
+      const serviceRows = await withTenantRlsContext(
+        prisma,
+        schemaName,
+        'service',
+        (tx) =>
+          tx.$queryRawUnsafe<Array<{ id: number }>>(
+            'SELECT id FROM items ORDER BY id',
+          ),
+      );
+      expect(serviceRows).toEqual([{ id: 1 }, { id: 2 }]);
+    });
+  },
+);

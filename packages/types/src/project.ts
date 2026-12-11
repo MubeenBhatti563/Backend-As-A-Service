@@ -142,3 +142,75 @@ export interface ProjectUsageData {
   }>;
   updatedAt: string | null;
 }
+
+export type ProjectApiKeyRole = "anon" | "service";
+export type ProjectEnvVisibility = "Secret" | "Public";
+
+export interface ProjectApiKeyItem {
+  id: string;
+  name: string;
+  role: ProjectApiKeyRole;
+  keyPrefix: string;
+  maskedKey: string;
+  status: "ACTIVE" | "PAUSED" | "PENDING";
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface ProjectEnvVarItem {
+  id: string;
+  name: string;
+  value: string;
+  visibility: ProjectEnvVisibility;
+  updatedAt: string;
+}
+
+export interface ProjectSettingsData {
+  project: {
+    id: string;
+    name: string;
+    description: string | null;
+    region: string;
+    status: OverviewProjectStatus;
+    schemaName: string;
+    createdAt: string;
+  };
+  endpointUrl: string;
+  apiKeys: ProjectApiKeyItem[];
+  envVars: ProjectEnvVarItem[];
+}
+
+export interface CreateProjectApiKeyInput {
+  name: string;
+  role: ProjectApiKeyRole;
+}
+
+export interface CreateProjectApiKeyResponse {
+  apiKey: ProjectApiKeyItem;
+  rawKey: string;
+}
+
+export interface RegenerateProjectApiKeysResponse {
+  anon: string;
+  service: string;
+  apiKeys: ProjectApiKeyItem[];
+}
+
+export interface UpdateProjectSettingsInput {
+  name?: string;
+  description?: string;
+}
+
+export interface CreateProjectEnvVarInput {
+  name: string;
+  value: string;
+  visibility: ProjectEnvVisibility;
+}
+
+export interface UpdateProjectEnvVarInput {
+  name?: string;
+  value?: string;
+  visibility?: ProjectEnvVisibility;
+}

@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { DatabaseService } from './database.service';
@@ -20,12 +16,15 @@ describe('DatabaseService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        DatabaseService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [DatabaseService, { provide: PrismaService, useValue: prisma }],
     }).compile();
     service = module.get(DatabaseService);
+    prisma.$transaction.mockImplementation(async (callback: (tx: Record<string, jest.Mock>) => Promise<unknown>) =>
+      callback({
+        $executeRawUnsafe: prisma.$executeRawUnsafe,
+        $queryRawUnsafe: prisma.$queryRawUnsafe,
+      }),
+    );
     prisma.project.findFirst.mockResolvedValue({
       id: 'project-1',
       schemaName: 'tenant_abc',
@@ -34,10 +33,39 @@ describe('DatabaseService', () => {
 
   it('rejects access when the project is not owned by the caller', async () => {
     prisma.project.findFirst.mockResolvedValue(null);
-    await expect(
-      service.getOverview('project-1', 'user-1'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getOverview('project-1', 'user-1')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
+  });
+
+  it('grants the tenant anon role access to UI-created tables', async () => {
+    prisma.$queryRawUnsafe.mockResolvedValueOnce([{ exists: false }]);
+    prisma.$transaction.mockImplementationOnce(
+      async (callback: (tx: { $executeRawUnsafe: jest.Mock }) => Promise<unknown>) =>
+        callback({ $executeRawUnsafe: prisma.$executeRawUnsafe }),
+    );
+
+    await service.createTable('project-1', 'user-1', {
+      name: 'notes',
+      columns: [{ name: 'title', type: 'text', nullable: true }],
+    });
+
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON "tenant_abc"."notes" TO "anon_tenant_abc", "service_tenant_abc"',
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps the logical anon policy role to the tenant-specific database role', async () => {
+    await service.createTablePolicy('project-1', 'user-1', 'notes', {
+      name: 'anon_can_read',
+      command: 'SELECT',
+      roles: ['anon'],
+      using: 'true',
+    });
+
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+      'CREATE POLICY "anon_can_read" ON "tenant_abc"."notes" FOR SELECT TO "anon_tenant_abc" USING (true)',
+    );
   });
 
   it('returns project index metadata and exact allocated byte totals', async () => {
@@ -66,9 +94,7 @@ describe('DatabaseService', () => {
           sizeBytes: 4096n,
         },
       ])
-      .mockResolvedValueOnce([
-        { size: '24 kB', totalTables: 1n, activeConnections: 4n },
-      ]);
+      .mockResolvedValueOnce([{ size: '24 kB', totalTables: 1n, activeConnections: 4n }]);
 
     const result = await service.getIndexes('project-1', 'user-1');
 
@@ -175,18 +201,14 @@ describe('DatabaseService', () => {
   it('does not read relationships when the caller does not own the project', async () => {
     prisma.project.findFirst.mockResolvedValue(null);
 
-    await expect(
-      service.getRelationships('project-1', 'other-user'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getRelationships('project-1', 'other-user')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
   });
 
   it('does not read index catalogs when the caller does not own the project', async () => {
     prisma.project.findFirst.mockResolvedValue(null);
 
-    await expect(
-      service.getIndexes('project-1', 'other-user'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getIndexes('project-1', 'other-user')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
   });
 
@@ -195,22 +217,16 @@ describe('DatabaseService', () => {
       id: 'project-1',
       schemaName: 'tenant; DROP SCHEMA public',
     });
-    await expect(
-      service.getOverview('project-1', 'user-1'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getOverview('project-1', 'user-1')).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
   });
 
   it('rejects invalid table names and pagination before database queries', async () => {
-    await expect(
-      service.getTable('project-1', 'user-1', 'users;DROP'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      service.getTable('project-1', 'user-1', 'users', '0'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      service.getTable('project-1', 'user-1', 'users', '1', '101'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.getTable('project-1', 'user-1', 'users;DROP')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.getTable('project-1', 'user-1', 'users', '0')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.getTable('project-1', 'user-1', 'users', '1', '101')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(prisma.project.findFirst).not.toHaveBeenCalled();
   });
 
@@ -352,9 +368,7 @@ describe('DatabaseService', () => {
 
     const result = await service.dropTable('project-1', 'user-1', 'comments');
     expect(result).toEqual({ dropped: true, name: 'comments' });
-    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
-      'DROP TABLE "tenant_abc"."comments" CASCADE',
-    );
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith('DROP TABLE "tenant_abc"."comments" CASCADE');
   });
 
   it('updates a row by primary key', async () => {
@@ -393,9 +407,7 @@ describe('DatabaseService', () => {
   });
 
   it('deletes a row and deletes multiple rows', async () => {
-    prisma.$queryRawUnsafe.mockResolvedValue([
-      { name: 'id', primary: true },
-    ]);
+    prisma.$queryRawUnsafe.mockResolvedValue([{ name: 'id', primary: true }]);
     prisma.$executeRawUnsafe.mockResolvedValue(1);
 
     const deleteOne = await service.deleteRow('project-1', 'user-1', 'posts', 'row-1');
@@ -498,21 +510,19 @@ describe('DatabaseService', () => {
   });
 
   it('retrieves table indexes and creates/drops an index', async () => {
-    prisma.$queryRawUnsafe
-      .mockResolvedValueOnce([{ bytes: 16384n, rls: false, rows: 10n }])
-      .mockResolvedValueOnce([
-        {
-          name: 'posts_title_idx',
-          tableName: 'posts',
-          method: 'btree',
-          columns: ['title'],
-          isUnique: false,
-          isPrimary: false,
-          isValid: true,
-          definition: 'CREATE INDEX posts_title_idx ON posts USING btree (title)',
-          sizeBytes: 8192n,
-        },
-      ]);
+    prisma.$queryRawUnsafe.mockResolvedValueOnce([{ bytes: 16384n, rls: false, rows: 10n }]).mockResolvedValueOnce([
+      {
+        name: 'posts_title_idx',
+        tableName: 'posts',
+        method: 'btree',
+        columns: ['title'],
+        isUnique: false,
+        isPrimary: false,
+        isValid: true,
+        definition: 'CREATE INDEX posts_title_idx ON posts USING btree (title)',
+        sizeBytes: 8192n,
+      },
+    ]);
 
     const indexRes = await service.getTableIndexes('project-1', 'user-1', 'posts');
     expect(indexRes.table.name).toBe('posts');
@@ -586,9 +596,7 @@ describe('DatabaseService', () => {
       schemaName: 'tenant_abc',
     });
 
-    prisma.$queryRawUnsafe.mockResolvedValue([
-      { rolname: 'role_proj_abc', rolsuper: false },
-    ]);
+    prisma.$queryRawUnsafe.mockResolvedValue([{ rolname: 'role_proj_abc', rolsuper: false }]);
 
     const executeCalls: string[] = [];
     const queryCalls: string[] = [];
@@ -602,9 +610,7 @@ describe('DatabaseService', () => {
         }),
         $queryRawUnsafe: jest.fn().mockImplementation((sql: string) => {
           queryCalls.push(sql);
-          return Promise.resolve([
-            { id: 'uuid-1', title: 'First Post', views: 100n },
-          ]);
+          return Promise.resolve([{ id: 'uuid-1', title: 'First Post', views: 100n }]);
         }),
       };
       return cb(mockTx);
@@ -613,9 +619,7 @@ describe('DatabaseService', () => {
     // 1. SELECT query verifies tenant role + isolated search_path (no public)
     const selectRes = await service.executeQuery('project-1', 'user-1', 'SELECT * FROM posts');
     expect(selectRes.columns).toEqual(['id', 'title', 'views']);
-    expect(selectRes.rows).toEqual([
-      { id: 'uuid-1', title: 'First Post', views: '100' },
-    ]);
+    expect(selectRes.rows).toEqual([{ id: 'uuid-1', title: 'First Post', views: '100' }]);
     expect(selectRes.rowCount).toBe(1);
     expect(selectRes.executionMs).toBeGreaterThanOrEqual(0);
     expect(executeCalls).toContain('SET LOCAL ROLE "role_proj_abc"');
@@ -654,21 +658,19 @@ describe('DatabaseService', () => {
     expect(truncatedRes.truncated).toBe(true);
 
     // 5. Restricted statements (including comment-evasion & role escape) rejected
-    await expect(
-      service.executeQuery('project-1', 'user-1', 'DROP DATABASE postgres'),
-    ).rejects.toThrow('Restricted statement detected');
-    await expect(
-      service.executeQuery('project-1', 'user-1', 'DROP/* bypass */DATABASE postgres'),
-    ).rejects.toThrow('Restricted statement detected');
-    await expect(
-      service.executeQuery('project-1', 'user-1', 'RESET ROLE'),
-    ).rejects.toThrow('Restricted statement detected');
+    await expect(service.executeQuery('project-1', 'user-1', 'DROP DATABASE postgres')).rejects.toThrow(
+      'Restricted statement detected',
+    );
+    await expect(service.executeQuery('project-1', 'user-1', 'DROP/* bypass */DATABASE postgres')).rejects.toThrow(
+      'Restricted statement detected',
+    );
+    await expect(service.executeQuery('project-1', 'user-1', 'RESET ROLE')).rejects.toThrow(
+      'Restricted statement detected',
+    );
   });
 
   it('translates PostgreSQL foreign key constraint failures into actionable 400 errors', async () => {
-    prisma.$queryRawUnsafe
-      .mockResolvedValueOnce([{ exists: true }])
-      .mockResolvedValueOnce([{ exists: true }]);
+    prisma.$queryRawUnsafe.mockResolvedValueOnce([{ exists: true }]).mockResolvedValueOnce([{ exists: true }]);
     prisma.$executeRawUnsafe.mockRejectedValueOnce(
       new Error('Raw query failed. Code: `23503`. Message: insert or update violates foreign key constraint'),
     );
@@ -682,9 +684,7 @@ describe('DatabaseService', () => {
       }),
     ).rejects.toThrow('Ensure "users" is the child table');
 
-    prisma.$queryRawUnsafe
-      .mockResolvedValueOnce([{ exists: true }])
-      .mockResolvedValueOnce([{ exists: true }]);
+    prisma.$queryRawUnsafe.mockResolvedValueOnce([{ exists: true }]).mockResolvedValueOnce([{ exists: true }]);
     prisma.$executeRawUnsafe.mockRejectedValueOnce(
       new Error('Raw query failed. Code: `42804`. Message: foreign key constraint cannot be implemented'),
     );

@@ -10,7 +10,7 @@ export class UsageTelemetryInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<FastifyRequest & { params?: { projectId?: string; id?: string } }>();
-    const projectId = request.params?.projectId ?? request.params?.id;
+    const projectId = request.apiKeyContext?.projectId ?? request.params?.projectId ?? request.params?.id;
     if (!projectId) return next.handle();
     return next.handle().pipe(tap({
       next: () => {
