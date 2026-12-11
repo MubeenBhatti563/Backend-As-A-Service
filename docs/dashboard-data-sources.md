@@ -12,8 +12,10 @@ Mock fallbacks are not used in the dashboard.
 | Public plan descriptions | `GET /plan/plans`                                      | Prices and limits are read from plan rows.                                                                                                                                                               |
 | Project overview         | `GET /project/:id/overview`                            | Reads the last seven daily telemetry records; chart points are persisted counts and storage snapshots. Service-health telemetry and active-user counts are unavailable and omitted/reported unavailable. |
 | Project usage            | `GET /project/:id/usage`                               | Owner-checked monthly project usage, current plan quotas, and daily API request records for `/dashboard/projects/:id/usage`. File bytes update as storage files are uploaded/deleted; realtime usage is not tracked yet. |
+| Project settings & keys  | `/project/:id/settings`, `/project/:id`, `/project/:id/api-keys*`, `/project/:id/env-vars*`, `/project/:id/{pause,resume,reset-database}` | Owner-checked General Settings, API Credentials (`anon`/`service` key prefixes, creation, regeneration, revocation), AES-256-GCM encrypted secret environment variables, and Danger Zone project lifecycle controls (pause/resume, database reset, project + schema + MinIO object deletion). |
 | Authentication           | None                                                   | `/dashboard/projects/:id/auth` and `/auth/:userId` are clearly labeled UI previews using local sample users. Search and role filtering apply only to those samples; detail pages, sessions, security logs, and user/role/settings operations are not backed by project APIs. |
-| API Endpoints             | None                                                   | `/dashboard/projects/:id/api-endpoints` shows illustrative sample endpoint/code/response snippets only. It is not a generated project API; endpoint execution is disabled and cURL copy copies example text only. |
+| API Endpoints             | `GET/POST/PATCH/DELETE /client/:projectId/data/:tableName` | The tenant REST gateway authenticates `x-api-key`, binds the route to the key's project, applies anon RLS or service-role bypass, and counts successful requests in daily project telemetry. The dashboard lists the selected project's real tables and endpoint URLs; its browser request tester accepts anon (`pk_live_`) keys only, omits dashboard cookies, and keeps the entered key in memory. |
+| Project API reference     | `GET /project/:id/database`                              | Generates examples using the project's API base URL, project ID, and current table names. Documents CRUD filters, anon-key authentication, and RLS limitations; service keys are explicitly server-only. |
 | Project storage           | `/project/:id/storage/{settings,buckets,...}`; `GET /storage/public/:bucketId/:fileId` | Owner-checked project settings and bucket/file APIs backed by PostgreSQL metadata and S3-compatible object storage. Buckets default to private; public buckets allow unauthenticated reads through the API, while writes remain authenticated. Uploads are limited to 50 MiB. |
 | Database tables          | `GET /project/:id/database`                            | Counts use exact `COUNT(*)`; storage is PostgreSQL physical relation size.                                                                                                                               |
 | Database indexes         | `GET /project/:id/database/indexes`                    | Reads index metadata from PostgreSQL catalogs for the owned project schema; byte totals are exact allocated relation sizes.                                                                              |
@@ -57,10 +59,11 @@ Keep Redis durable and monitored: the short-lived counters are the buffer
 before the daily SQL record is updated.
 
 The request graph currently means successful project-scoped HTTP requests to
-this API, including dashboard reads. It does not mean SDK/API-key traffic: the
-backend does not yet authenticate incoming project API keys or route tenant
-traffic through a gateway. Database snapshots begin after deployment and are
-not retroactively available; the graph fills in as daily telemetry accumulates.
+this API, including dashboard reads and tenant data gateway requests. SDK
+requests contribute to the same project request totals; separate per-key SDK
+analytics are not available. Database snapshots begin after deployment and
+are not retroactively available; the graph fills in as daily telemetry
+accumulates.
 
 The project usage endpoint scopes the project lookup to the authenticated
 owner. It returns the current UTC calendar month, the owner's active plan
@@ -74,12 +77,13 @@ file-byte total. Realtime usage is not yet measured per project.
 
 Realtime, Edge Functions, AI Assistant and Logs currently render a shared
 "Coming soon" page with planned capabilities; they are not functional service
-interfaces yet. Authentication and API Endpoints have preview-only interfaces
-and are not connected to project-specific services. Storage buckets/files are
-backed by the APIs above; folder management, fine-grained storage policies,
-and CDN provider provisioning are not implemented. Project Settings navigation
-also includes sections that are placeholders. Danger Zone actions are disabled
-until corresponding project-management APIs exist. `/help` currently shows
+interfaces yet. Authentication remains a preview using local sample users.
+Storage buckets/files are backed by the APIs above; folder management,
+fine-grained storage policies, and CDN provider provisioning are not
+implemented. Project Settings **General**,
+**API Credentials**, and **Danger Zone** are backed by live APIs; remaining
+placeholder settings tabs (`Database Auth`, `Storage Rules`, `Team Settings`,
+`Security`) stay clearly labeled until implemented. `/help` currently shows
 the same reusable unavailable banner.
 
 ## Project storage setup and API

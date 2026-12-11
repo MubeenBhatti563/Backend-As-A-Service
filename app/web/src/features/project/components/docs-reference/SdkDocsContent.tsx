@@ -1,20 +1,19 @@
 "use client";
 
 import { Box } from "@mui/material";
-import { DOC_SECTIONS } from "./content";
 import { DocSectionBlock } from "./DocSectionBlock";
 import type { DocLanguage, DocSectionData } from "./types";
 
 interface SdkDocsContentProps {
   language: DocLanguage;
-  sections?: DocSectionData[];
+  sections: DocSectionData[];
   onCopy?: (code: string, label: string) => void;
 }
 
 /** The numbered sections only (no header, tabs or nav), for embedding elsewhere. */
 export function SdkDocsContent({
   language,
-  sections = DOC_SECTIONS,
+  sections,
   onCopy,
 }: SdkDocsContentProps) {
   return (

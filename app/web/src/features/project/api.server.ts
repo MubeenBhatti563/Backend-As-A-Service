@@ -1,7 +1,11 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import API_ENDPOINTS from "@/config/endpoints";
-import type { ProjectOverviewData, ProjectUsageData } from "@baas/types";
+import type {
+  ProjectOverviewData,
+  ProjectSettingsData,
+  ProjectUsageData,
+} from "@baas/types";
 
 // Server Components run inside the web container in Docker, where localhost is
 // the web container itself. Keep the browser URL public, and use the internal
@@ -74,6 +78,41 @@ export const getProjectUsage = cache(
       );
     if (!body.data)
       throw new Error("The project API returned an invalid usage response.");
+    return body.data;
+  },
+);
+
+/** Authenticated project settings, active API key prefixes, and env var metadata. */
+export const getProjectSettings = cache(
+  async (projectId: string): Promise<ProjectSettingsData | null> => {
+    const cookieHeader = (await cookies()).toString();
+    let response: Response;
+    try {
+      response = await fetch(
+        `${API_BASE}${API_ENDPOINTS.PROJECT.SETTINGS(projectId)}`,
+        {
+          headers: cookieHeader ? { cookie: cookieHeader } : undefined,
+          cache: "no-store",
+        },
+      );
+    } catch {
+      throw new Error(
+        "The project API could not be reached. Check the API server and retry.",
+      );
+    }
+    if (response.status === 404) return null;
+    const body = (await response.json()) as {
+      data?: ProjectSettingsData;
+      message?: string;
+    };
+    if (!response.ok)
+      throw new Error(
+        body.message ?? `Project settings request failed (${response.status}).`,
+      );
+    if (!body.data)
+      throw new Error(
+        "The project API returned an invalid settings response.",
+      );
     return body.data;
   },
 );

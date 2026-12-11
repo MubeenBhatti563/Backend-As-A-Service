@@ -79,8 +79,8 @@ export function EnvVarsCard({
             component="li"
             sx={{ py: 4, color: "text.secondary", fontSize: 13 }}
           >
-            Environment variable management is not available in this project
-            settings view.
+            No environment variables configured yet. Click Add Variable to store
+            project secrets or public configuration.
           </Box>
         ) : (
           variables.map((variable) => {

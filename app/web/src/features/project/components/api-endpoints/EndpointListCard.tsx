@@ -14,7 +14,7 @@ export function EndpointListCard({
   return (
     <Box
       component="section"
-      aria-labelledby="sample-endpoints-heading"
+      aria-labelledby="live-endpoints-heading"
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -28,8 +28,8 @@ export function EndpointListCard({
         borderRadius: 1.5,
       }}
     >
-      <Typography id="sample-endpoints-heading" component="h2" sx={{ fontWeight: 600 }}>
-        Endpoint examples
+      <Typography id="live-endpoints-heading" component="h2" sx={{ fontWeight: 600 }}>
+        Project tables and endpoints
       </Typography>
       <Stack spacing={4} useFlexGap sx={{ minWidth: 0 }}>
         {groups.map((group) => (

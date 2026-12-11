@@ -70,31 +70,21 @@ const TEMPLATES: PolicyTemplate[] = [
     using: "true",
   },
   {
-    id: "auth_read",
-    label: "Authenticated Read",
-    description: "Allow only logged-in users to read rows.",
-    name: "enable_authenticated_read",
+    id: "anon_read",
+    label: "API Client Read",
+    description: "Allow requests using a project's anon API key to read rows.",
+    name: "enable_anon_read",
     command: "SELECT",
-    roles: "authenticated",
+    roles: "anon",
     using: "true",
   },
   {
-    id: "user_ownership",
-    label: "User Owns Rows (auth.uid())",
-    description: "Users can read, update, and delete their own rows matching user_id.",
-    name: "users_own_records",
-    command: "ALL",
-    roles: "authenticated",
-    using: "auth.uid() = user_id",
-    withCheck: "auth.uid() = user_id",
-  },
-  {
-    id: "auth_insert",
-    label: "Authenticated Insert",
-    description: "Allow logged-in users to insert rows.",
-    name: "enable_insert_for_authenticated",
+    id: "anon_insert",
+    label: "API Client Insert",
+    description: "Allow requests using a project's anon API key to insert rows.",
+    name: "enable_insert_for_anon",
     command: "INSERT",
-    roles: "authenticated",
+    roles: "anon",
     withCheck: "true",
   },
 ];
@@ -281,9 +271,9 @@ export function AddPolicyDialog({
           <TextField
             fullWidth
             size="small"
-            placeholder="public, authenticated, anon"
+            placeholder="anon or public"
             error={Boolean(errors.roles)}
-            helperText={errors.roles?.message ?? "Enter 'public' for all callers, or 'authenticated' for signed-in users."}
+            helperText={errors.roles?.message ?? "Use 'anon' for API-key clients or 'public' for all database roles. Authenticated-user policies are not available yet."}
             disabled={isSubmitting}
             slotProps={{ htmlInput: { autoCapitalize: "none", spellCheck: false } }}
             {...register("roles")}

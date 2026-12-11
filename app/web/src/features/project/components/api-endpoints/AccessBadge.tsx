@@ -10,7 +10,7 @@ export function AccessBadge({
   bare?: boolean;
 }) {
   const authenticated = access === "authenticated";
-  const label = authenticated ? "Authentication required" : "Public endpoint";
+  const label = authenticated ? "Project API key required" : "Public endpoint";
   const Icon = authenticated ? IconKey : IconBook;
 
   return (

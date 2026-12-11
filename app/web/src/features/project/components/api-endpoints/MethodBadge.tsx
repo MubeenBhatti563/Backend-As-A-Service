@@ -4,7 +4,6 @@ import type { HttpMethod } from "./types";
 const PALETTE = {
   GET: "success",
   POST: "primary",
-  PUT: "warning",
   PATCH: "warning",
   DELETE: "error",
 } as const satisfies Record<HttpMethod, "success" | "primary" | "warning" | "error">;

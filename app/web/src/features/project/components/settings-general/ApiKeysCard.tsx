@@ -125,14 +125,14 @@ export function ApiKeysCard({
       >
         <Typography
           sx={{
-            maxWidth: 320,
+            maxWidth: 380,
             fontSize: 12,
             lineHeight: "16px",
             color: "text.disabled",
           }}
         >
-          Credential values are not included in the project overview and are not
-          exposed on this page.
+          Stored keys display masked prefixes for security. Regenerating keys
+          revokes active keys and displays the new credentials once.
         </Typography>
 
         {/* Figma: 33px / 6px radius / 13px semibold, 12% red tint, red outline. */}

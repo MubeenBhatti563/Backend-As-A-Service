@@ -1,188 +1,208 @@
 import type { DocNavItem, DocSectionData } from "./types";
 
-const API = "https://<api-host>/api/v1";
 const lines = (...items: string[]) => items.join("\n");
 
-export const DOC_NAV: DocNavItem[] = [
-  { id: "installation", label: "Installation", targetSectionId: "install" },
-  { id: "auth", label: "Authentication", targetSectionId: "auth" },
-  { id: "database", label: "Database", targetSectionId: "database" },
-  { id: "usage", label: "Usage", targetSectionId: "usage" },
-];
+interface ProjectDocs {
+  navItems: DocNavItem[];
+  sections: DocSectionData[];
+}
 
-export const DOC_SECTIONS: DocSectionData[] = [
-  {
-    id: "install",
-    title: "1. Installation",
-    description:
-      "The current project API is REST-based, so no separate client package is required. Set the API base URL for your environment, then use the fetch or cURL examples below.",
+function section(
+  id: string,
+  title: string,
+  description: string,
+  snippets: { typescript: string; javascript: string; curl: string },
+): DocSectionData {
+  return {
+    id,
+    title,
+    description,
     panes: {
-      typescript: [
-        {
-          id: "api-base-ts",
-          header: "API base URL",
-          lang: "ts",
-          code: `const API_BASE = '${API}';`,
-        },
-      ],
-      javascript: [
-        {
-          id: "api-base-js",
-          header: "API base URL",
-          lang: "js",
-          code: `const API_BASE = '${API}';`,
-        },
-      ],
-      curl: [
-        {
-          id: "api-base-curl",
-          header: "Shell environment",
-          lang: "sh",
-          code: `export BAAS_API_BASE='${API}'`,
-        },
-      ],
+      typescript: [{ id: `${id}-ts`, header: "TypeScript", lang: "ts", code: snippets.typescript }],
+      javascript: [{ id: `${id}-js`, header: "JavaScript", lang: "js", code: snippets.javascript }],
+      curl: [{ id: `${id}-curl`, header: "cURL", lang: "sh", code: snippets.curl }],
     },
-  },
-  {
-    id: "auth",
-    title: "2. Authentication",
-    description:
-      "Register and sign in through the authentication endpoints. Browser clients should include credentials so the server can establish its HTTP-only session cookie.",
-    panes: {
-      typescript: [
-        {
-          id: "login-ts",
-          header: "Sign in",
-          lang: "ts",
-          code: lines(
-            `const response = await fetch('${API}/auth/login', {`,
-            "  method: 'POST',",
-            "  credentials: 'include',",
-            "  headers: { 'Content-Type': 'application/json' },",
-            "  body: JSON.stringify({ email, password }),",
-            "});",
-            "const result = await response.json();",
-          ),
-        },
-      ],
-      javascript: [
-        {
-          id: "login-js",
-          header: "Sign in",
-          lang: "js",
-          code: lines(
-            `const response = await fetch('${API}/auth/login', {`,
-            "  method: 'POST',",
-            "  credentials: 'include',",
-            "  headers: { 'Content-Type': 'application/json' },",
-            "  body: JSON.stringify({ email, password }),",
-            "});",
-            "const result = await response.json();",
-          ),
-        },
-      ],
-      curl: [
-        {
-          id: "login-curl",
-          header: "Sign in",
-          lang: "sh",
-          code: lines(
-            `curl -X POST '${API}/auth/login' \\`,
-            "  -H 'Content-Type: application/json' \\",
-            `  -d '{\"email\":\"you@example.com\",\"password\":\"<password>\"}'`,
-          ),
-        },
-      ],
+  };
+}
+
+export function createProjectDocs(
+  apiBaseUrl: string,
+  projectId: string,
+  tableNames: string[],
+): ProjectDocs {
+  const api = apiBaseUrl.replace(/\/$/, "");
+  const tableName = tableNames[0] ?? "<table-name>";
+  const endpoint = `${api}/client/${projectId}/data/${encodeURIComponent(tableName)}`;
+  const key = "<pk_live_...>";
+  const availableTables =
+    tableNames.length > 0 ? tableNames.join(", ") : "No tables created yet.";
+  const readParams = lines(
+    "const params = new URLSearchParams({",
+    '  limit: "20",',
+    '  offset: "0",',
+    "});",
+  );
+  const filters = JSON.stringify(
+    [{ column: "id", op: "eq", value: "<row-id>" }],
+    null,
+    2,
+  );
+  const patchBody = JSON.stringify(
+    {
+      filters: [{ column: "id", op: "eq", value: "<row-id>" }],
+      values: { "<writable-column>": "<new-value>" },
     },
-  },
-  {
-    id: "database",
-    title: "3. Manage project database",
-    description:
-      "Database management endpoints are for authenticated dashboard sessions. They are not a generated public REST API for browser or mobile clients.",
-    panes: {
-      typescript: [
-        {
-          id: "database-ts",
-          header: "Read a table",
-          lang: "ts",
-          code: lines(
-            `const response = await fetch('${API}/project/<project-id>/database/tables/posts', {`,
-            "  credentials: 'include',",
-            "});",
-            "const table = await response.json();",
-          ),
-        },
-      ],
-      javascript: [
-        {
-          id: "database-js",
-          header: "Read a table",
-          lang: "js",
-          code: lines(
-            `const response = await fetch('${API}/project/<project-id>/database/tables/posts', {`,
-            "  credentials: 'include',",
-            "});",
-            "const table = await response.json();",
-          ),
-        },
-      ],
-      curl: [
-        {
-          id: "database-curl",
-          header: "Read a table",
-          lang: "sh",
-          code: lines(
-            `curl '${API}/project/<project-id>/database/tables/posts' \\`,
-            "  -H 'Cookie: sessionId=<dashboard-session>'",
-          ),
-        },
-      ],
-    },
-  },
-  {
-    id: "usage",
-    title: "4. Read project usage",
-    description:
-      "The usage endpoint returns the current billing period, plan limits, request totals, database-size snapshots, and daily request history.",
-    panes: {
-      typescript: [
-        {
-          id: "usage-ts",
-          header: "Usage summary",
-          lang: "ts",
-          code: lines(
-            `const response = await fetch('${API}/project/<project-id>/usage', {`,
-            "  credentials: 'include',",
-            "});",
-            "const usage = await response.json();",
-          ),
-        },
-      ],
-      javascript: [
-        {
-          id: "usage-js",
-          header: "Usage summary",
-          lang: "js",
-          code: lines(
-            `const response = await fetch('${API}/project/<project-id>/usage', {`,
-            "  credentials: 'include',",
-            "});",
-            "const usage = await response.json();",
-          ),
-        },
-      ],
-      curl: [
-        {
-          id: "usage-curl",
-          header: "Usage summary",
-          lang: "sh",
-          code: lines(
-            `curl '${API}/project/<project-id>/usage' \\`,
-            "  -H 'Cookie: sessionId=<dashboard-session>'",
-          ),
-        },
-      ],
-    },
-  },
-];
+    null,
+    2,
+  );
+  const insertBody = JSON.stringify({ "<writable-column>": "<value>" }, null, 2);
+
+  const sections: DocSectionData[] = [
+    section(
+      "install",
+      "1. Connect to the REST API",
+      `No SDK package is required. The API base URL is ${api}. This reference uses the live table "${tableName}". Tables in this project: ${availableTables}`,
+      {
+        typescript: lines(
+          `const API_BASE = "${api}";`,
+          `const PROJECT_ID = "${projectId}";`,
+          `const TABLE = "${tableName}";`,
+        ),
+        javascript: lines(
+          `const API_BASE = "${api}";`,
+          `const PROJECT_ID = "${projectId}";`,
+          `const TABLE = "${tableName}";`,
+        ),
+        curl: `export BAAS_API_BASE='${api}'`,
+      },
+    ),
+    section(
+      "auth",
+      "2. Authenticate with an anon key",
+      "Send the project's anon public key in the x-api-key header. The interactive tester accepts pk_live_ keys only. Never expose a service key (sk_live_) in browser or mobile code; use it only in trusted server environments.",
+      {
+        typescript: lines(
+          `const apiKey = "${key}";`,
+          `const response = await fetch("${endpoint}?limit=20", {`,
+          '  headers: { "x-api-key": apiKey },',
+          "});",
+          "const result = await response.json();",
+        ),
+        javascript: lines(
+          `const apiKey = "${key}";`,
+          `fetch("${endpoint}?limit=20", {`,
+          '  headers: { "x-api-key": apiKey },',
+          "})",
+          "  .then((response) => response.json())",
+          "  .then((result) => console.log(result));",
+        ),
+        curl: lines(
+          `curl '${endpoint}?limit=20' \\`,
+          `  -H 'x-api-key: ${key}'`,
+        ),
+      },
+    ),
+    section(
+      "read",
+      "3. Read and filter rows",
+      "GET supports select, filters, order, limit, and offset. Filters are a URL-encoded JSON array; multiple filters are combined with AND. The response includes pagination.hasMore.",
+      {
+        typescript: lines(
+          readParams,
+          `const response = await fetch(\`${endpoint}?\${params}\`, {`,
+          '  headers: { "x-api-key": "<pk_live_...>" },',
+          "});",
+          "const result = await response.json();",
+        ),
+        javascript: lines(
+          readParams,
+          `fetch(\`${endpoint}?\${params}\`, {`,
+          '  headers: { "x-api-key": "<pk_live_...>" },',
+          "})",
+          "  .then((response) => response.json())",
+          "  .then((result) => console.log(result.data));",
+        ),
+        curl: lines(
+          `curl '${endpoint}?limit=20&offset=0' \\`,
+          `  -H 'x-api-key: ${key}'`,
+        ),
+      },
+    ),
+    section(
+      "write",
+      "4. Insert, update, and delete",
+      "POST accepts a JSON object of writable columns. PATCH accepts { filters, values } and requires at least one filter. DELETE accepts filters in the query string and also requires at least one filter. Replace example column names and values with this table's schema.",
+      {
+        typescript: lines(
+          `const inserted = await fetch("${endpoint}", {`,
+          '  method: "POST",',
+          '  headers: { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" },',
+          `  body: JSON.stringify(${insertBody}),`,
+          "});",
+          `const filters = ${filters};`,
+          `const updated = await fetch("${endpoint}", {`,
+          '  method: "PATCH",',
+          '  headers: { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" },',
+          `  body: JSON.stringify(${patchBody}),`,
+          "});",
+          "const params = new URLSearchParams({ filters: JSON.stringify(filters) });",
+          `const deleted = await fetch(\`${endpoint}?\${params}\`, {`,
+          '  method: "DELETE",',
+          '  headers: { "x-api-key": "<pk_live_...>" },',
+          "});",
+        ),
+        javascript: lines(
+          `const inserted = await fetch("${endpoint}", {`,
+          '  method: "POST",',
+          '  headers: { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" },',
+          `  body: JSON.stringify(${insertBody}),`,
+          "});",
+          `const filters = ${filters};`,
+          `const updated = await fetch("${endpoint}", {`,
+          '  method: "PATCH",',
+          '  headers: { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" },',
+          `  body: JSON.stringify(${patchBody}),`,
+          "});",
+          "const params = new URLSearchParams({ filters: JSON.stringify(filters) });",
+          `const deleted = await fetch(\`${endpoint}?\${params}\`, {`,
+          '  method: "DELETE",',
+          '  headers: { "x-api-key": "<pk_live_...>" },',
+          "});",
+        ),
+        curl: lines(
+          `curl -X POST '${endpoint}' \\`,
+          `  -H 'x-api-key: ${key}' -H 'Content-Type: application/json' \\`,
+          `  -d '${insertBody}'`,
+          "",
+          `curl -X PATCH '${endpoint}' \\`,
+          `  -H 'x-api-key: ${key}' -H 'Content-Type: application/json' \\`,
+          `  -d '${patchBody}'`,
+          "",
+          `curl -X DELETE '${endpoint}?filters=%5B%7B%22column%22%3A%22id%22%2C%22op%22%3A%22eq%22%2C%22value%22%3A%22%3Crow-id%3E%22%7D%5D' \\`,
+          `  -H 'x-api-key: ${key}'`,
+        ),
+      },
+    ),
+    section(
+      "rls",
+      "5. Row-level security",
+      "Anon keys can access only tables with RLS enabled and policies that grant the requested operation. The anon role claim is set for policy evaluation, but there is no end-user JWT support yet, so auth.uid() is NULL. Service keys bypass RLS and must remain server-side.",
+      {
+        typescript:
+          'if (!response.ok) throw new Error(`Request failed: ${response.status}`);',
+        javascript:
+          'if (!response.ok) throw new Error(`Request failed: ${response.status}`);',
+        curl: `curl -i '${endpoint}' -H 'x-api-key: ${key}'`,
+      },
+    ),
+  ];
+
+  return {
+    navItems: sections.map((item) => ({
+      id: item.id,
+      label: item.title.replace(/^\d+\.\s*/, ""),
+      targetSectionId: item.id,
+    })),
+    sections,
+  };
+}

@@ -45,6 +45,18 @@ export const API_ENDPOINTS = {
     BY_ID: (id: string) => `/project/${enc(id)}`,
     OVERVIEW: (id: string) => `/project/${enc(id)}/overview`,
     USAGE: (id: string) => `/project/${enc(id)}/usage`,
+    SETTINGS: (id: string) => `/project/${enc(id)}/settings`,
+    API_KEYS: (id: string) => `/project/${enc(id)}/api-keys`,
+    REGENERATE_API_KEYS: (id: string) =>
+      `/project/${enc(id)}/api-keys/regenerate`,
+    REVOKE_API_KEY: (id: string, keyId: string) =>
+      `/project/${enc(id)}/api-keys/${enc(keyId)}`,
+    ENV_VARS: (id: string) => `/project/${enc(id)}/env-vars`,
+    ENV_VAR: (id: string, envId: string) =>
+      `/project/${enc(id)}/env-vars/${enc(envId)}`,
+    PAUSE: (id: string) => `/project/${enc(id)}/pause`,
+    RESUME: (id: string) => `/project/${enc(id)}/resume`,
+    RESET_DATABASE: (id: string) => `/project/${enc(id)}/reset-database`,
   },
 
   // ── Plans ─────────────────────────────────────────────────────────────────

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { DOC_NAV, DOC_SECTIONS } from "./content";
 import { DocsNav } from "./DocsNav";
 import { LanguageTabs } from "./LanguageTabs";
 import { SdkDocsContent } from "./SdkDocsContent";
@@ -14,8 +13,8 @@ interface SdkDocsPageProps {
   description?: string;
   /** Shown in the badge, e.g. "v1.2.0 Stable". */
   version?: string;
-  sections?: DocSectionData[];
-  navItems?: DocNavItem[];
+  sections: DocSectionData[];
+  navItems: DocNavItem[];
   initialLanguage?: DocLanguage;
   onLanguageChange?: (language: DocLanguage) => void;
   onCopy?: (code: string, label: string) => void;
@@ -25,8 +24,8 @@ export default function SdkDocsPage({
   title = "TypeScript & Node.js SDK",
   description = "Full API reference and quick start configuration codes.",
   version = "v1.2.0 Stable",
-  sections = DOC_SECTIONS,
-  navItems = DOC_NAV,
+  sections,
+  navItems,
   initialLanguage = "typescript",
   onLanguageChange,
   onCopy,
