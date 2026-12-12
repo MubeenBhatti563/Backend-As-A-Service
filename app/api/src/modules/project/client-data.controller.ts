@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import type { ApiKeyContext } from './api-key-context';
+import { Public } from '../auth/decorators/public.decorator';
 import { ClientDataService } from './client-data.service';
 import {
   ClientDataDeleteQueryDto,
@@ -30,6 +31,7 @@ function getApiKeyContext(request: FastifyRequest): ApiKeyContext {
 }
 
 @Controller('client/:projectId/data')
+@Public()
 @UseGuards(ApiKeyGuard)
 export class ClientDataController {
   constructor(private readonly clientData: ClientDataService) {}
