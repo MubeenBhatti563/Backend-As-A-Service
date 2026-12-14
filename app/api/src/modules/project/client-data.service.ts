@@ -268,6 +268,7 @@ export class ClientDataService {
         this.prisma,
         context.schemaName,
         context.role,
+        context.userId ?? null,
         operation,
       );
     } catch (error) {
@@ -310,9 +311,9 @@ export class ClientDataService {
     if (columns.length === 0) {
       throw new NotFoundException('Table not found');
     }
-    if (apiRole === 'anon' && !columns[0]?.rlsEnabled) {
+    if (apiRole !== 'service' && !columns[0]?.rlsEnabled) {
       throw new ForbiddenException(
-        'Enable row-level security before exposing this table to anon API keys',
+        'Enable row-level security before exposing this table to API clients',
       );
     }
     return columns;

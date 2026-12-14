@@ -14,12 +14,14 @@ import { UsageTelemetryService } from './usage-telemetry.service';
 import { UsageTelemetryInterceptor } from './usage-telemetry.interceptor';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ApiKeyGuard } from './guards/api-key.guard';
+import { ProjectAuthTokensModule } from '../project-auth/project-auth-tokens.module';
 
 @Module({
   imports: [
     PrismaModule,
     RedisModule,
     ObjectStorageModule,
+    ProjectAuthTokensModule,
     BullModule.registerQueue({
       name: DB_QUEUE,
     }),
@@ -33,5 +35,6 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     { provide: APP_INTERCEPTOR, useClass: UsageTelemetryInterceptor },
   ],
   controllers: [ProjectController, ProjectSettingsController, ClientDataController],
+  exports: [ApiKeyGuard],
 })
 export class ProjectModule {}

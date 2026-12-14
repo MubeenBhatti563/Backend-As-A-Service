@@ -4,12 +4,16 @@ export function tenantAnonRoleName(schemaName: string) {
   return tenantDatabaseRoleName('anon', schemaName);
 }
 
+export function tenantAuthenticatedRoleName(schemaName: string) {
+  return tenantDatabaseRoleName('authenticated', schemaName);
+}
+
 export function tenantServiceRoleName(schemaName: string) {
   return tenantDatabaseRoleName('service', schemaName);
 }
 
 function tenantDatabaseRoleName(
-  prefix: 'anon' | 'service',
+  prefix: 'anon' | 'authenticated' | 'service',
   schemaName: string,
 ) {
   if (!IDENTIFIER.test(schemaName)) {

@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../infra/prisma/prisma.service';
 import {
   quoteSqlIdentifier,
+  tenantAuthenticatedRoleName,
   tenantAnonRoleName,
   tenantServiceRoleName,
 } from './tenant-database-role.util';
@@ -14,7 +15,8 @@ type TenantTransaction = Pick<
 export async function withTenantRlsContext<T>(
   prisma: Pick<PrismaService, '$transaction'>,
   schemaName: string,
-  apiRole: 'anon' | 'service',
+  apiRole: 'anon' | 'authenticated' | 'service',
+  userId: string | null,
   operation: (tx: TenantTransaction) => Promise<T>,
 ): Promise<T> {
   const quotedSchema = quoteSqlIdentifier(schemaName);
@@ -35,10 +37,11 @@ export async function withTenantRlsContext<T>(
     await tx.$executeRawUnsafe(
       `SET LOCAL ROLE ${quoteSqlIdentifier(tenantOwner)}`,
     );
-    const requestRole =
-      apiRole === 'anon'
-        ? tenantAnonRoleName(schemaName)
-        : tenantServiceRoleName(schemaName);
+    const requestRole = {
+      anon: tenantAnonRoleName(schemaName),
+      authenticated: tenantAuthenticatedRoleName(schemaName),
+      service: tenantServiceRoleName(schemaName),
+    }[apiRole];
     await tx.$executeRawUnsafe(
       `SET LOCAL ROLE ${quoteSqlIdentifier(requestRole)}`,
     );
@@ -48,9 +51,10 @@ export async function withTenantRlsContext<T>(
       `SELECT
          set_config('request.jwt.claims', $1, true),
          set_config('request.jwt.claim.role', $2, true),
-         set_config('request.jwt.claim.sub', '', true)`,
-      JSON.stringify({ role: apiRole, sub: null }),
+         set_config('request.jwt.claim.sub', $3, true)`,
+      JSON.stringify({ role: apiRole, sub: userId }),
       apiRole,
+      userId ?? '',
     );
 
     return operation(tx);

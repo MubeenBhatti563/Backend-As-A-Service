@@ -5,6 +5,7 @@ import {
 import type { ExecutionContext } from '@nestjs/common';
 import { hashToken } from '@baas/crypto-utils';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { ProjectUserTokenService } from '../../project-auth/project-user-token.service';
 import { ApiKeyGuard } from './api-key.guard';
 
 describe('ApiKeyGuard', () => {
@@ -14,6 +15,9 @@ describe('ApiKeyGuard', () => {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
     },
+  };
+  const projectUserTokens = {
+    verifyAccessToken: jest.fn(),
   };
   let guard: ApiKeyGuard;
 
@@ -54,7 +58,14 @@ describe('ApiKeyGuard', () => {
     jest.clearAllMocks();
     prisma.apiKey.findUnique.mockResolvedValue(validKeyRecord());
     prisma.apiKey.updateMany.mockResolvedValue({ count: 1 });
-    guard = new ApiKeyGuard(prisma as unknown as PrismaService);
+    projectUserTokens.verifyAccessToken.mockResolvedValue({
+      sub: 'c0a80101-0000-4000-8000-000000000001',
+      role: 'authenticated',
+    });
+    guard = new ApiKeyGuard(
+      prisma as unknown as PrismaService,
+      projectUserTokens as unknown as ProjectUserTokenService,
+    );
   });
 
   it('rejects missing and malformed key headers without a database lookup', async () => {
@@ -93,7 +104,49 @@ describe('ApiKeyGuard', () => {
       schemaName: 'proj_0123456789abcdef01234567',
       role: 'anon',
       apiKeyId: 'key-1',
+      apiKeyRole: 'anon',
     });
+  });
+
+  it('uses verified project-user identity for authenticated RLS requests', async () => {
+    const userId = 'c0a80101-0000-4000-8000-000000000001';
+    const { context, request } = createContext(
+      { 'x-api-key': rawKey, authorization: 'Bearer signed-project-token' },
+      { projectId: 'project-1' },
+    );
+    projectUserTokens.verifyAccessToken.mockResolvedValueOnce({
+      sub: userId,
+      role: 'authenticated',
+      type: 'project-access',
+    });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
+    expect(projectUserTokens.verifyAccessToken).toHaveBeenCalledWith(
+      'signed-project-token',
+      'project-1',
+    );
+    expect(request.apiKeyContext).toMatchObject({
+      projectId: 'project-1',
+      role: 'authenticated',
+      apiKeyRole: 'anon',
+      userId,
+    });
+  });
+
+  it('rejects malformed or invalid bearer tokens instead of silently falling back to anon', async () => {
+    const { context } = createContext({
+      'x-api-key': rawKey,
+      authorization: 'Bearer invalid-token',
+    });
+    projectUserTokens.verifyAccessToken.mockRejectedValueOnce(
+      new UnauthorizedException(),
+    );
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(prisma.apiKey.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not write last-used time for a key used within the previous minute', async () => {

@@ -20,6 +20,7 @@ import { PlanModule } from './modules/plan/plan.module';
 import { DatabaseModule } from './modules/database/database.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { ObjectStorageModule } from './infra/storage/object-storage.module';
+import { ProjectAuthModule } from './modules/project-auth/project-auth.module';
 
 @Module({
   imports: [
@@ -96,6 +97,7 @@ import { ObjectStorageModule } from './infra/storage/object-storage.module';
     AuthModule,
     EmailModule,
     ProjectModule,
+    ProjectAuthModule,
     WorkersModule,
     PlanModule,
     DatabaseModule,

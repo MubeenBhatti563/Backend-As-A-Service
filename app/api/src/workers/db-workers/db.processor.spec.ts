@@ -87,6 +87,14 @@ describe('DBProcessor', () => {
         executedSqls.some(
           (sql: string) =>
             sql.includes(
+              `CREATE ROLE "authenticated_${sampleTenantPayload.schemaName}" NOLOGIN`,
+            ) && sql.includes('NOBYPASSRLS'),
+        ),
+      ).toBe(true);
+      expect(
+        executedSqls.some(
+          (sql: string) =>
+            sql.includes(
               `CREATE ROLE "anon_${sampleTenantPayload.schemaName}" NOLOGIN`,
             ) && sql.includes('NOBYPASSRLS'),
         ),

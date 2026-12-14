@@ -5,6 +5,7 @@ import { generateSecurePassword } from '@baas/crypto-utils';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import {
   quoteSqlIdentifier,
+  tenantAuthenticatedRoleName,
   tenantAnonRoleName,
   tenantServiceRoleName,
 } from '../../common/utils/tenant-database-role.util';
@@ -80,10 +81,12 @@ export class DBProcessor extends WorkerHost {
     assertValidIdentifier(schemaName, 'schemaName');
     assertValidIdentifier(dbRole, 'dbRole');
     const anonDbRole = tenantAnonRoleName(schemaName);
+    const authenticatedDbRole = tenantAuthenticatedRoleName(schemaName);
     const serviceDbRole = tenantServiceRoleName(schemaName);
     const quotedSchema = quoteSqlIdentifier(schemaName);
     const quotedTenantRole = quoteSqlIdentifier(dbRole);
     const quotedAnonRole = quoteSqlIdentifier(anonDbRole);
+    const quotedAuthenticatedRole = quoteSqlIdentifier(authenticatedDbRole);
     const quotedServiceRole = quoteSqlIdentifier(serviceDbRole);
 
     const password = dbPassword ?? generateSecurePassword(24);
@@ -119,24 +122,27 @@ export class DBProcessor extends WorkerHost {
       `CREATE ROLE ${quotedAnonRole} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`,
     );
     await this.prismaService.$executeRawUnsafe(
+      `CREATE ROLE ${quotedAuthenticatedRole} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`,
+    );
+    await this.prismaService.$executeRawUnsafe(
       `CREATE ROLE ${quotedServiceRole} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;`,
     );
     await this.prismaService.$executeRawUnsafe(
-      `GRANT ${quotedAnonRole}, ${quotedServiceRole} TO ${quotedTenantRole};`,
+      `GRANT ${quotedAnonRole}, ${quotedAuthenticatedRole}, ${quotedServiceRole} TO ${quotedTenantRole};`,
     );
     await this.prismaService.$executeRawUnsafe(
-      `GRANT USAGE ON SCHEMA auth TO ${quotedTenantRole}, ${quotedAnonRole}, ${quotedServiceRole};`,
+      `GRANT USAGE ON SCHEMA auth TO ${quotedTenantRole}, ${quotedAnonRole}, ${quotedAuthenticatedRole}, ${quotedServiceRole};`,
     );
     await this.prismaService.$executeRawUnsafe(
-      `GRANT USAGE ON SCHEMA ${quotedSchema} TO ${quotedAnonRole}, ${quotedServiceRole};`,
-    );
-    await this.prismaService.$executeRawUnsafe(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${quotedTenantRole} IN SCHEMA ${quotedSchema}
-       GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${quotedAnonRole}, ${quotedServiceRole};`,
+      `GRANT USAGE ON SCHEMA ${quotedSchema} TO ${quotedAnonRole}, ${quotedAuthenticatedRole}, ${quotedServiceRole};`,
     );
     await this.prismaService.$executeRawUnsafe(
       `ALTER DEFAULT PRIVILEGES FOR ROLE ${quotedTenantRole} IN SCHEMA ${quotedSchema}
-       GRANT USAGE, SELECT ON SEQUENCES TO ${quotedAnonRole}, ${quotedServiceRole};`,
+       GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${quotedAnonRole}, ${quotedAuthenticatedRole}, ${quotedServiceRole};`,
+    );
+    await this.prismaService.$executeRawUnsafe(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${quotedTenantRole} IN SCHEMA ${quotedSchema}
+       GRANT USAGE, SELECT ON SEQUENCES TO ${quotedAnonRole}, ${quotedAuthenticatedRole}, ${quotedServiceRole};`,
     );
 
     // ── Step 4: Set default search_path for the role ───────────────────────
@@ -146,7 +152,13 @@ export class DBProcessor extends WorkerHost {
     this.logger.debug(`search_path set to "${schemaName}" for "${dbRole}"`);
 
     // ── Step 5: Seed default tables ────────────────────────────────────────
-    await this.seedTenantSchema(schemaName, dbRole, anonDbRole, serviceDbRole);
+    await this.seedTenantSchema(
+      schemaName,
+      dbRole,
+      anonDbRole,
+      authenticatedDbRole,
+      serviceDbRole,
+    );
     this.logger.debug(`Default tables seeded in schema "${schemaName}"`);
 
     // ── Step 6: Mark project ACTIVE ────────────────────────────────────────
@@ -173,11 +185,13 @@ export class DBProcessor extends WorkerHost {
     schemaName: string,
     dbRole: string,
     anonDbRole: string,
+    authenticatedDbRole: string,
     serviceDbRole: string,
   ): Promise<void> {
     assertValidIdentifier(schemaName, 'schemaName');
     assertValidIdentifier(dbRole, 'dbRole');
     assertValidIdentifier(anonDbRole, 'anonDbRole');
+    assertValidIdentifier(authenticatedDbRole, 'authenticatedDbRole');
     assertValidIdentifier(serviceDbRole, 'serviceDbRole');
     // ── users ──────────────────────────────────────────────────────────────
     // Core auth table. Consumers call /auth/register to populate this.
@@ -319,6 +333,11 @@ export class DBProcessor extends WorkerHost {
         GRANT SELECT, INSERT, UPDATE, DELETE
           ON "${schemaName}"."${table}"
           TO "${anonDbRole}";
+      `);
+      await this.prismaService.$executeRawUnsafe(`
+        GRANT SELECT, INSERT, UPDATE, DELETE
+          ON "${schemaName}"."${table}"
+          TO "${authenticatedDbRole}";
       `);
       await this.prismaService.$executeRawUnsafe(`
         GRANT SELECT, INSERT, UPDATE, DELETE

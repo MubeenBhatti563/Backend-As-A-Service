@@ -9,13 +9,17 @@ import type { FastifyRequest } from 'fastify';
 import { hashToken } from '@baas/crypto-utils';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import type { ApiKeyContext } from '../api-key-context';
+import { ProjectUserTokenService } from '../../project-auth/project-user-token.service';
 
 const API_KEY_PATTERN = /^(pk|sk)_live_[a-f0-9]{64}$/;
 const LAST_USED_UPDATE_INTERVAL_MS = 60_000;
 
 @Injectable()
 export class ApiKeyGuard implements CanActivate {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projectUserTokens: ProjectUserTokenService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
@@ -75,6 +79,27 @@ export class ApiKeyGuard implements CanActivate {
       );
     }
 
+    let userId: string | undefined;
+    let role: ApiKeyContext['role'] = key.role;
+    const authorization = request.headers.authorization;
+    if (authorization !== undefined) {
+      if (key.role !== 'anon') {
+        throw new UnauthorizedException(
+          'Project-user access tokens require an anon API key',
+        );
+      }
+      const match = /^Bearer ([^\s]+)$/i.exec(authorization);
+      if (!match?.[1]) {
+        throw new UnauthorizedException('Invalid project-user access token');
+      }
+      const claims = await this.projectUserTokens.verifyAccessToken(
+        match[1],
+        key.project.id,
+      );
+      userId = claims.sub;
+      role = 'authenticated';
+    }
+
     if (
       key.lastUsedAt === null ||
       now.getTime() - key.lastUsedAt.getTime() >= LAST_USED_UPDATE_INTERVAL_MS
@@ -92,8 +117,10 @@ export class ApiKeyGuard implements CanActivate {
     request.apiKeyContext = {
       projectId: key.project.id,
       schemaName: key.project.schemaName,
-      role: key.role,
+      role,
       apiKeyId: key.id,
+      apiKeyRole: key.role,
+      ...(userId ? { userId } : {}),
     };
 
     return true;

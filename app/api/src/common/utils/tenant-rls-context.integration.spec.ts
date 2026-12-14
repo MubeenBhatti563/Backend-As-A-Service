@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import {
+  tenantAuthenticatedRoleName,
   tenantAnonRoleName,
   tenantServiceRoleName,
 } from './tenant-database-role.util';
@@ -15,8 +16,10 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
     let schemaName: string;
     let ownerRole: string;
     let anonRole: string;
+    let authenticatedRole: string;
     let serviceRole: string;
     let currentUser: string;
+    const userId = 'c0a80101-0000-4000-8000-000000000001';
 
     beforeAll(async () => {
       const connectionString = process.env.DATABASE_URL;
@@ -38,6 +41,7 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
       schemaName = `it_${randomUUID().replaceAll('-', '')}`;
       ownerRole = `owner_${schemaName}`;
       anonRole = tenantAnonRoleName(schemaName);
+      authenticatedRole = tenantAuthenticatedRoleName(schemaName);
       serviceRole = tenantServiceRoleName(schemaName);
 
       const identity = await prisma.$queryRawUnsafe<
@@ -55,10 +59,13 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         `CREATE ROLE "${anonRole}" NOLOGIN NOINHERIT NOBYPASSRLS`,
       );
       await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${authenticatedRole}" NOLOGIN NOINHERIT NOBYPASSRLS`,
+      );
+      await prisma.$executeRawUnsafe(
         `CREATE ROLE "${serviceRole}" NOLOGIN NOINHERIT BYPASSRLS`,
       );
       await prisma.$executeRawUnsafe(
-        `GRANT "${anonRole}", "${serviceRole}" TO "${ownerRole}"`,
+        `GRANT "${anonRole}", "${authenticatedRole}", "${serviceRole}" TO "${ownerRole}"`,
       );
       await prisma.$executeRawUnsafe(
         `GRANT "${ownerRole}" TO "${currentUser.replaceAll('"', '""')}"`,
@@ -67,10 +74,10 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         `CREATE SCHEMA "${schemaName}" AUTHORIZATION "${ownerRole}"`,
       );
       await prisma.$executeRawUnsafe(
-        `GRANT USAGE ON SCHEMA auth TO "${ownerRole}", "${anonRole}", "${serviceRole}"`,
+        `GRANT USAGE ON SCHEMA auth TO "${ownerRole}", "${anonRole}", "${authenticatedRole}", "${serviceRole}"`,
       );
       await prisma.$executeRawUnsafe(
-        `GRANT USAGE ON SCHEMA "${schemaName}" TO "${anonRole}", "${serviceRole}"`,
+        `GRANT USAGE ON SCHEMA "${schemaName}" TO "${anonRole}", "${authenticatedRole}", "${serviceRole}"`,
       );
 
       await prisma.$transaction(async (tx) => {
@@ -78,12 +85,16 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         await tx.$executeRawUnsafe(
           `CREATE TABLE "${schemaName}"."items" (
             id integer PRIMARY KEY,
-            visibility text NOT NULL
+            visibility text NOT NULL,
+            user_id uuid
           )`,
         );
         await tx.$executeRawUnsafe(
           `INSERT INTO "${schemaName}"."items" (id, visibility)
            VALUES (1, 'public'), (2, 'private')`,
+        );
+        await tx.$executeRawUnsafe(
+          `UPDATE "${schemaName}"."items" SET user_id = '${userId}'::uuid WHERE id = 1`,
         );
         await tx.$executeRawUnsafe(
           `ALTER TABLE "${schemaName}"."items" ENABLE ROW LEVEL SECURITY`,
@@ -97,7 +108,12 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
            USING (auth.role() = 'anon' AND visibility = 'public')`,
         );
         await tx.$executeRawUnsafe(
-          `GRANT SELECT ON "${schemaName}"."items" TO "${anonRole}", "${serviceRole}"`,
+          `CREATE POLICY authenticated_own_rows ON "${schemaName}"."items"
+           FOR SELECT TO "${authenticatedRole}"
+           USING (auth.role() = 'authenticated' AND auth.uid() = user_id)`,
+        );
+        await tx.$executeRawUnsafe(
+          `GRANT SELECT ON "${schemaName}"."items" TO "${anonRole}", "${authenticatedRole}", "${serviceRole}"`,
         );
       });
     });
@@ -109,13 +125,14 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
           `DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`,
         );
       }
-      if (ownerRole && anonRole && serviceRole && currentUser) {
+      if (ownerRole && anonRole && authenticatedRole && serviceRole && currentUser) {
         const roleRows = await prisma.$queryRawUnsafe<
           Array<{ rolname: string }>
         >(
-          'SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2, $3)',
+          'SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2, $3, $4)',
           ownerRole,
           anonRole,
+          authenticatedRole,
           serviceRole,
         );
         const existingRoles = new Set(roleRows.map((row) => row.rolname));
@@ -129,6 +146,11 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
             `REVOKE "${anonRole}" FROM "${ownerRole}"`,
           );
         }
+        if (existingRoles.has(ownerRole) && existingRoles.has(authenticatedRole)) {
+          await prisma.$executeRawUnsafe(
+            `REVOKE "${authenticatedRole}" FROM "${ownerRole}"`,
+          );
+        }
         if (existingRoles.has(ownerRole) && existingRoles.has(serviceRole)) {
           await prisma.$executeRawUnsafe(
             `REVOKE "${serviceRole}" FROM "${ownerRole}"`,
@@ -139,7 +161,12 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         >(
           "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') AS exists",
         );
-        for (const role of [anonRole, serviceRole, ownerRole]) {
+        for (const role of [
+          anonRole,
+          authenticatedRole,
+          serviceRole,
+          ownerRole,
+        ]) {
           if (!existingRoles.has(role)) continue;
           if (authSchema[0]?.exists) {
             await prisma.$executeRawUnsafe(
@@ -157,6 +184,7 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         prisma,
         schemaName,
         'anon',
+        null,
         async (tx) => {
           const rows = await tx.$queryRawUnsafe<Array<{ id: number }>>(
             'SELECT id FROM items ORDER BY id',
@@ -184,12 +212,25 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         prisma,
         schemaName,
         'service',
+        null,
         (tx) =>
           tx.$queryRawUnsafe<Array<{ id: number }>>(
             'SELECT id FROM items ORDER BY id',
           ),
       );
       expect(serviceRows).toEqual([{ id: 1 }, { id: 2 }]);
+
+      const authenticatedRows = await withTenantRlsContext(
+        prisma,
+        schemaName,
+        'authenticated',
+        userId,
+        (tx) =>
+          tx.$queryRawUnsafe<Array<{ id: number }>>(
+            'SELECT id FROM items ORDER BY id',
+          ),
+      );
+      expect(authenticatedRows).toEqual([{ id: 1 }]);
     });
   },
 );

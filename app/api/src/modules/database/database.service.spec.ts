@@ -50,7 +50,7 @@ describe('DatabaseService', () => {
     });
 
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
-      'GRANT SELECT, INSERT, UPDATE, DELETE ON "tenant_abc"."notes" TO "anon_tenant_abc", "service_tenant_abc"',
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON "tenant_abc"."notes" TO "anon_tenant_abc", "authenticated_tenant_abc", "service_tenant_abc"',
     );
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
@@ -65,6 +65,19 @@ describe('DatabaseService', () => {
 
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
       'CREATE POLICY "anon_can_read" ON "tenant_abc"."notes" FOR SELECT TO "anon_tenant_abc" USING (true)',
+    );
+  });
+
+  it('maps the logical authenticated policy role to a tenant-specific role', async () => {
+    await service.createTablePolicy('project-1', 'user-1', 'notes', {
+      name: 'users_read_own',
+      command: 'SELECT',
+      roles: ['authenticated'],
+      using: 'auth.uid() = user_id',
+    });
+
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
+      'CREATE POLICY "users_read_own" ON "tenant_abc"."notes" FOR SELECT TO "authenticated_tenant_abc" USING (auth.uid() = user_id)',
     );
   });
 

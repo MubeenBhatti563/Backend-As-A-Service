@@ -21,6 +21,7 @@ import type {
 } from '@baas/types';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import {
+  tenantAuthenticatedRoleName,
   tenantAnonRoleName,
   tenantServiceRoleName,
 } from '../../common/utils/tenant-database-role.util';
@@ -885,13 +886,16 @@ export class DatabaseService {
       );
     }
     const anonRole = quote(tenantAnonRoleName(project.schemaName));
+    const authenticatedRole = quote(
+      tenantAuthenticatedRoleName(project.schemaName),
+    );
     const serviceRole = quote(tenantServiceRoleName(project.schemaName));
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(
         `CREATE TABLE ${quote(project.schemaName)}.${quote(dto.name)} (${definitions.join(', ')})`,
       );
       await tx.$executeRawUnsafe(
-        `GRANT SELECT, INSERT, UPDATE, DELETE ON ${quote(project.schemaName)}.${quote(dto.name)} TO ${anonRole}, ${serviceRole}`,
+        `GRANT SELECT, INSERT, UPDATE, DELETE ON ${quote(project.schemaName)}.${quote(dto.name)} TO ${anonRole}, ${authenticatedRole}, ${serviceRole}`,
       );
       if (dto.enableRls) {
         await tx.$executeRawUnsafe(
@@ -1998,6 +2002,9 @@ export class DatabaseService {
     if (tableMeta.length === 0) throw new NotFoundException('Table not found');
 
     const anonRoleName = tenantAnonRoleName(project.schemaName);
+    const authenticatedRoleName = tenantAuthenticatedRoleName(
+      project.schemaName,
+    );
     const policies = await this.prisma.$queryRawUnsafe<
       Array<{
         name: string;
@@ -2034,13 +2041,25 @@ export class DatabaseService {
         name: p.name,
         command: (p.command === '*' ? 'ALL' : p.command) as PolicyCommand,
         roles: Array.isArray(p.roles)
-          ? p.roles.map((role) => (role === anonRoleName ? 'anon' : role))
+          ? p.roles.map((role) =>
+              role === anonRoleName
+                ? 'anon'
+                : role === authenticatedRoleName
+                  ? 'authenticated'
+                  : role,
+            )
           : typeof p.roles === 'string'
             ? p.roles
                 .replace(/[{}]/g, '')
                 .split(',')
                 .filter(Boolean)
-                .map((role) => (role === anonRoleName ? 'anon' : role))
+                .map((role) =>
+                  role === anonRoleName
+                    ? 'anon'
+                    : role === authenticatedRoleName
+                      ? 'authenticated'
+                      : role,
+                )
             : ['public'],
         using: p.using ?? null,
         withCheck: p.withCheck ?? null,
@@ -2068,11 +2087,15 @@ export class DatabaseService {
       }
     }
     const anonRoleName = tenantAnonRoleName(project.schemaName);
+    const authenticatedRoleName = tenantAuthenticatedRoleName(
+      project.schemaName,
+    );
     const rolesSql = rolesList
       .map((role) => {
         const normalized = role.toLowerCase();
         if (normalized === 'public') return 'PUBLIC';
         if (normalized === 'anon') return quote(anonRoleName);
+        if (normalized === 'authenticated') return quote(authenticatedRoleName);
         return quote(role);
       })
       .join(', ');
