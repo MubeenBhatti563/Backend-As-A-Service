@@ -87,18 +87,18 @@ Row-Level Security enforces authorization directly at the database engine level.
 
 ### C. API-key roles and claims
 
-Each tenant schema has a dedicated `anon_<schema>` database role with
-`NOBYPASSRLS` and a dedicated `service_<schema>` role with `BYPASSRLS`.
-Both roles receive only tenant-schema DML privileges. The tenant owner role is
+Each tenant schema has dedicated `anon_<schema>` and
+`authenticated_<schema>` database roles with `NOBYPASSRLS`, plus a dedicated
+`service_<schema>` role with `BYPASSRLS`. These roles receive only
+tenant-schema DML privileges. The tenant owner role is
 `NOINHERIT`, so it must explicitly switch to one of these roles per request.
-The API-key RLS context
-sets the transaction-local database role, tenant-only `search_path`, and
-`request.jwt.claims`/`request.jwt.claim.role`; `request.jwt.claim.sub` is empty.
-The Database UI's logical `anon` policy role maps to the schema-specific anon
-role. `auth.role()` and `auth.jwt()` read these claims, while `auth.uid()`
-returns `NULL` because end-user JWT validation and identity claims are not
-implemented yet. Do not use `auth.uid()` ownership policies until that support
-is added.
+The RLS context sets a transaction-local database role, tenant-only
+`search_path`, and `request.jwt.claims`/`request.jwt.claim.role`. Anon API-key
+requests set an empty `sub`; validated project-user access tokens switch to the
+authenticated role and set `sub` to the verified tenant user UUID. The
+Database UI maps logical `anon` and `authenticated` policy roles to the
+schema-specific PostgreSQL roles. `auth.role()`, `auth.jwt()`, and `auth.uid()`
+read these transaction-local claims.
 
 ### D. Policy Management (CRUD)
 
@@ -140,7 +140,9 @@ The `AddPolicyDialog` provides common architectural presets:
 1. **Public Read Access**: `SELECT` for `public` with `USING (true)`.
 2. **API Client Read**: `SELECT` for `anon` with `USING (true)`.
 3. **API Client Insert**: `INSERT` for `anon` with `WITH CHECK (true)`.
-4. **Custom**: Freeform SQL boolean expressions.
+4. **Authenticated User Owns Rows**: `ALL` for `authenticated` with
+   `auth.uid() = user_id` in `USING` and `WITH CHECK`.
+5. **Custom**: Freeform SQL boolean expressions.
 
 ## 4. Tenant Data REST Gateway
 
@@ -168,15 +170,47 @@ selected, filtered, inserted, or updated through this gateway.
 
 Anon-key requests execute as the tenant's non-bypassing anon role and are
 rejected unless the target table has RLS enabled; row access is then restricted
-by its policies. Service-key requests execute as the tenant's `BYPASSRLS`
-service role. Both run in a transaction with a tenant-only `search_path` and a
-15-second statement timeout. Because
-tenant-user JWTs are not implemented, policies using `auth.uid()` cannot yet
-enforce per-user ownership; current claims contain only the API-key role.
+by its policies. A valid project-user access token sent as a Bearer token
+switches to the non-bypassing authenticated role and populates `auth.uid()`.
+Service-key requests execute as the tenant's `BYPASSRLS` service role. All
+gateway requests run in a transaction with a tenant-only `search_path` and a
+15-second statement timeout.
+
+## 5. Project-user authentication
+
+The separate `ProjectAuthModule` exposes client endpoints under
+`/api/v1/client/:projectId/auth`. Signup, signin, refresh, logout, and
+`GET /user` require a project anon key in `x-api-key`; the current-user endpoint
+also requires a valid Bearer access token.
+
+Signup and signin use Argon2id password hashes against the tenant's `users`
+table. Access tokens are HS256 JWTs signed with the separate
+`PROJECT_AUTH_JWT_SECRET`, expire after 15 minutes, and are bound to one
+project through their audience. Opaque refresh tokens are stored only as
+SHA-256 hashes, expire after 30 days, and rotate atomically. Revoking a refresh
+token does not invalidate already-issued access tokens until their short
+expiry. Email verification and password-recovery flows for project users are
+not included yet; `emailVerified` reflects the tenant user row.
+
+The dashboard Authentication page reads the project user list and individual
+user details through session-protected routes:
+
+- `GET /api/v1/project/:projectId/auth/users?q=&limit=25&offset=0`
+- `GET /api/v1/project/:projectId/auth/users/:userId`
+
+These routes require the signed-in project owner, verify project ownership,
+and return profile metadata without password hashes. User creation remains
+available through the client signup endpoint; dashboard role editing, session
+history, and security-event management are not implemented.
+
+Configure a unique random `PROJECT_AUTH_JWT_SECRET` of at least 32 characters.
+Do not reuse the platform dashboard JWT or session secret. Existing databases
+receive an `authenticated_<schema>` role and refresh-token table through the
+new migration; new tenants provision the role during tenant creation.
 
 ---
 
-## 5. SQL Workspace & Query Execution Engine
+## 6. SQL Workspace & Query Execution Engine
 
 The interactive SQL Editor (`/dashboard/projects/[id]/database/sql-editor`) enables developers to run arbitrary queries directly against their tenant database schema.
 
