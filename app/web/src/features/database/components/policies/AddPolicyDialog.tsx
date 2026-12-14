@@ -87,6 +87,17 @@ const TEMPLATES: PolicyTemplate[] = [
     roles: "anon",
     withCheck: "true",
   },
+  {
+    id: "authenticated_own_rows",
+    label: "Authenticated User Owns Rows",
+    description:
+      "Allow signed-in project users to access rows whose user_id matches their JWT identity.",
+    name: "authenticated_user_owns_rows",
+    command: "ALL",
+    roles: "authenticated",
+    using: "auth.uid() = user_id",
+    withCheck: "auth.uid() = user_id",
+  },
 ];
 
 interface Props {
@@ -273,7 +284,7 @@ export function AddPolicyDialog({
             size="small"
             placeholder="anon or public"
             error={Boolean(errors.roles)}
-            helperText={errors.roles?.message ?? "Use 'anon' for API-key clients or 'public' for all database roles. Authenticated-user policies are not available yet."}
+            helperText={errors.roles?.message ?? "Use 'anon' for API-key-only clients, 'authenticated' for requests with a valid project-user JWT, or 'public' for all roles."}
             disabled={isSubmitting}
             slotProps={{ htmlInput: { autoCapitalize: "none", spellCheck: false } }}
             {...register("roles")}

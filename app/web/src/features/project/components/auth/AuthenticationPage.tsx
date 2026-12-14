@@ -1,41 +1,31 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Alert,
   Box,
   Button,
-  Chip,
-  FormControl,
-  InputAdornment,
-  MenuItem,
+  CircularProgress,
   Paper,
-  Select,
   Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Typography,
 } from "@mui/material";
-import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  IconAdjustmentsHorizontal,
-  IconCircleCheck,
-  IconPlus,
-  IconSearch,
-  IconUsers,
-} from "@tabler/icons-react";
+import { IconCircleCheck, IconSearch, IconUsers } from "@tabler/icons-react";
+import { getErrorMessage } from "@/lib/get-error-message";
 import { UnderlineTabs } from "../shared/UnderlineTabs";
-import { TagChip } from "../shared/TagChip";
-import { SAMPLE_USERS } from "./mockData";
-import type { AuthUser } from "./types";
+import { fetchProjectAuthUsers } from "./api";
+import type { AuthUser, AuthUserList } from "./types";
 
 type AuthTab = "users" | "roles" | "settings";
-type RoleFilter = "all" | AuthUser["role"];
 
 const TABS: { value: AuthTab; label: string }[] = [
   { value: "users", label: "Users" },
@@ -43,7 +33,129 @@ const TABS: { value: AuthTab; label: string }[] = [
   { value: "settings", label: "Auth Settings" },
 ];
 
-function SampleStat({
+const PAGE_SIZE_OPTIONS = [25, 50, 100];
+
+function displayName(user: AuthUser) {
+  for (const key of ["full_name", "name", "displayName"]) {
+    const value = user.metadata[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return user.email;
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Unknown"
+    : new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(date);
+}
+
+function UserTable({
+  users,
+  projectId,
+}: {
+  users: AuthUser[];
+  projectId: string;
+}) {
+  if (users.length === 0) {
+    return (
+      <Box sx={{ p: 6, textAlign: "center", color: "text.secondary" }}>
+        No project users match this search.
+      </Box>
+    );
+  }
+
+  return (
+    <Box sx={{ overflowX: "auto" }}>
+      <Table
+        size="small"
+        aria-label="Project authentication users"
+        sx={{
+          minWidth: 700,
+          "& .MuiTableCell-root": {
+            borderColor: "border.default",
+            py: 2.5,
+            px: 3,
+          },
+        }}
+      >
+        <TableHead>
+          <TableRow>
+            {["User", "Role", "Email verification", "Last sign in", "Created"].map(
+              (label) => (
+                <TableCell
+                  key={label}
+                  sx={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: "text.disabled",
+                    textTransform: "uppercase",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {label}
+                </TableCell>
+              ),
+            )}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {users.map((user) => (
+            <TableRow key={user.id} hover>
+              <TableCell>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    component={Link}
+                    href={`/dashboard/projects/${encodeURIComponent(projectId)}/auth/${encodeURIComponent(user.id)}`}
+                    sx={{
+                      display: "block",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: "text.primary",
+                      textDecoration: "none",
+                      "&:hover": { color: "secondary.main" },
+                    }}
+                  >
+                    {displayName(user)}
+                  </Typography>
+                  <Typography
+                    variant="code"
+                    sx={{ fontSize: 10, color: "text.disabled" }}
+                  >
+                    {user.id}
+                  </Typography>
+                </Box>
+              </TableCell>
+              <TableCell sx={{ fontSize: 12 }}>{user.role}</TableCell>
+              <TableCell>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <Typography sx={{ fontSize: 12 }}>
+                    {user.emailVerified ? "Verified" : "Unverified"}
+                  </Typography>
+                  {user.emailVerified && (
+                    <IconCircleCheck size={14} color="currentColor" />
+                  )}
+                </Stack>
+              </TableCell>
+              <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                {formatDate(user.lastSignInAt)}
+              </TableCell>
+              <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                {formatDate(user.createdAt)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Box>
+  );
+}
+
+function UserStat({
   label,
   value,
   icon,
@@ -81,174 +193,74 @@ function SampleStat({
         {icon}
       </Box>
       <Box>
-        <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{label}</Typography>
-        <Typography sx={{ fontSize: 20, fontWeight: 700 }}>{value}</Typography>
+        <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+          {label}
+        </Typography>
+        <Typography sx={{ fontSize: 20, fontWeight: 700 }}>
+          {value.toLocaleString()}
+        </Typography>
       </Box>
     </Paper>
-  );
-}
-
-function UsersTable({
-  users,
-  projectId,
-}: {
-  users: AuthUser[];
-  projectId: string;
-}) {
-  if (users.length === 0) {
-    return (
-      <Box sx={{ p: 6, textAlign: "center", color: "text.secondary" }}>
-        No sample users match those filters.
-      </Box>
-    );
-  }
-
-  return (
-    <Box sx={{ overflowX: "auto" }}>
-      <Table
-        size="small"
-        aria-label="Sample authentication users"
-        sx={{
-          minWidth: 700,
-          "& .MuiTableCell-root": {
-            borderColor: "border.default",
-            py: 2.5,
-            px: 3,
-          },
-        }}
-      >
-        <TableHead>
-          <TableRow>
-            {["User", "Role", "Email verification", "Last login", "Status"].map((item) => (
-              <TableCell
-                key={item}
-                sx={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: "text.disabled",
-                  textTransform: "uppercase",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {item}
-              </TableCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {users.map((user) => (
-            <TableRow key={user.id} hover>
-              <TableCell>
-                <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                  <Box
-                    aria-hidden="true"
-                    sx={{
-                      display: "grid",
-                      placeItems: "center",
-                      width: 30,
-                      height: 30,
-                      flexShrink: 0,
-                      borderRadius: "50%",
-                      bgcolor: "background.input",
-                      color: "text.secondary",
-                      fontSize: 11,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {user.name.split(" ").map((name) => name[0]).join("")}
-                  </Box>
-                  <Box>
-                    <Typography
-                      component={Link}
-                      href={`/dashboard/projects/${encodeURIComponent(projectId)}/auth/${encodeURIComponent(user.id)}`}
-                      sx={{
-                        display: "block",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        whiteSpace: "nowrap",
-                        color: "text.primary",
-                        textDecoration: "none",
-                        "&:hover": { color: "secondary.main" },
-                      }}
-                    >
-                      {user.name}
-                    </Typography>
-                    <Typography variant="code" sx={{ fontSize: 10, color: "text.disabled" }}>
-                      {user.id}
-                    </Typography>
-                  </Box>
-                </Stack>
-              </TableCell>
-              <TableCell>
-                <TagChip
-                  label={user.role}
-                  tint={user.role === "Admin" ? "info" : "neutral"}
-                  color={user.role === "Admin" ? "secondary.main" : "text.secondary"}
-                />
-              </TableCell>
-              <TableCell>
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <Typography sx={{ fontSize: 12 }}>{user.email}</Typography>
-                  {user.verified && <IconCircleCheck size={14} color="currentColor" />}
-                </Stack>
-              </TableCell>
-              <TableCell sx={{ fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}>
-                {user.lastLogin}
-              </TableCell>
-              <TableCell>
-                <Chip
-                  size="small"
-                  label={user.status}
-                  sx={(theme) => ({
-                    height: 22,
-                    fontSize: 10,
-                    fontWeight: 600,
-                    bgcolor:
-                      theme.palette.statusBackground[
-                        user.status === "Active" ? "success" : "neutral"
-                      ],
-                    color: user.status === "Active" ? "success.main" : "text.secondary",
-                  })}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Box>
   );
 }
 
 export function AuthenticationPage({ projectId }: { projectId: string }) {
   const [tab, setTab] = useState<AuthTab>("users");
   const [search, setSearch] = useState("");
-  const [role, setRole] = useState<RoleFilter>("all");
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return SAMPLE_USERS.filter((user) => {
-      const matchesQuery =
-        !query ||
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query);
-      return matchesQuery && (role === "all" || user.role === role);
-    });
-  }, [role, search]);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [result, setResult] = useState<AuthUserList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      fetchProjectAuthUsers(projectId, {
+        q: search.trim() || undefined,
+        limit: pageSize,
+        offset: page * pageSize,
+      })
+        .then((response) => {
+          if (active) setResult(response);
+        })
+        .catch((failure: unknown) => {
+          if (active) {
+            setError(
+              getErrorMessage(failure, "Could not load project users."),
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, search ? 250 : 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [page, pageSize, projectId, search]);
 
   return (
     <Stack spacing={{ xs: 4, md: 5 }} useFlexGap sx={{ minWidth: 0 }}>
       <Box>
-        <Typography component="h1" sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}>
+        <Typography
+          component="h1"
+          sx={{ fontSize: { xs: 23, md: 28 }, fontWeight: 700 }}
+        >
           Authentication
         </Typography>
         <Typography sx={{ mt: 1, color: "text.secondary", fontSize: 13 }}>
-          Explore the planned user identity and access management interface.
+          Users created by your applications through project authentication.
         </Typography>
       </Box>
 
       <Alert severity="info">
-        Preview only. User records and counts below are sample data, not connected
-        to this project. User management, roles, and provider settings are not
-        available yet.
+        Users sign up through the project auth API. User role editing, sessions,
+        and provider settings are not available in the dashboard yet.
       </Alert>
 
       <UnderlineTabs
@@ -266,15 +278,14 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
             useFlexGap
             sx={{ flexWrap: "wrap" }}
           >
-            <SampleStat label="Sample users" value={SAMPLE_USERS.length} icon={<IconUsers size={18} />} />
-            <SampleStat
-              label="Active in sample"
-              value={SAMPLE_USERS.filter((user) => user.status === "Active").length}
-              icon={<IconCircleCheck size={18} />}
+            <UserStat
+              label="Project users"
+              value={result?.total ?? 0}
+              icon={<IconUsers size={18} />}
             />
-            <SampleStat
-              label="Verified in sample"
-              value={SAMPLE_USERS.filter((user) => user.verified).length}
+            <UserStat
+              label="Verified emails"
+              value={result?.verifiedCount ?? 0}
               icon={<IconCircleCheck size={18} />}
             />
           </Stack>
@@ -302,68 +313,46 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
             >
               <TextField
                 size="small"
-                placeholder="Search sample users..."
+                placeholder="Search users by email or ID"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(0);
+                }}
                 slotProps={{
                   input: {
                     startAdornment: (
-                      <InputAdornment position="start">
+                      <Box sx={{ display: "flex", mr: 1, color: "text.disabled" }}>
                         <IconSearch size={16} />
-                      </InputAdornment>
+                      </Box>
                     ),
                   },
-                  htmlInput: { "aria-label": "Search sample users" },
+                  htmlInput: { "aria-label": "Search project users" },
                 }}
-                sx={{ width: { xs: "100%", md: 280 } }}
+                sx={{ width: { xs: "100%", md: 320 } }}
               />
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <FormControl size="small" sx={{ minWidth: 145 }}>
-                  <Select
-                    value={role}
-                    onChange={(event) => {
-                      const nextRole = event.target.value;
-                      setRole(
-                        nextRole === "Admin" || nextRole === "User"
-                          ? nextRole
-                          : "all",
-                      );
-                    }}
-                    inputProps={{ "aria-label": "Filter sample users by role" }}
-                    startAdornment={
-                      <InputAdornment position="start">
-                        <IconAdjustmentsHorizontal size={15} />
-                      </InputAdornment>
-                    }
-                  >
-                    <MenuItem value="all">All roles</MenuItem>
-                    <MenuItem value="Admin">Admin</MenuItem>
-                    <MenuItem value="User">User</MenuItem>
-                  </Select>
-                </FormControl>
-                <Button
-                  disabled
-                  variant="contained"
-                  startIcon={<IconPlus size={16} />}
-                  sx={{ textTransform: "none", whiteSpace: "nowrap" }}
-                >
-                  Add user unavailable
-                </Button>
-              </Stack>
+              {loading && <CircularProgress size={20} aria-label="Loading users" />}
             </Stack>
-            <UsersTable users={filteredUsers} projectId={projectId} />
-            <Typography
-              sx={{
-                px: 3,
-                py: 2.5,
-                borderTop: 1,
-                borderColor: "border.default",
-                fontSize: 11,
-                color: "text.secondary",
+
+            {error && (
+              <Alert severity="error" sx={{ m: 3 }}>
+                {error}
+              </Alert>
+            )}
+            <UserTable users={result?.items ?? []} projectId={projectId} />
+            <TablePagination
+              component="div"
+              count={result?.total ?? 0}
+              page={page}
+              onPageChange={(_, nextPage) => setPage(nextPage)}
+              rowsPerPage={pageSize}
+              onRowsPerPageChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(0);
               }}
-            >
-              Showing {filteredUsers.length} of {SAMPLE_USERS.length} sample users
-            </Typography>
+              rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+              labelRowsPerPage="Users per page"
+            />
           </Paper>
         </Stack>
       )}
@@ -371,14 +360,18 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
       {tab === "roles" && (
         <Paper
           variant="outlined"
-          sx={{ p: { xs: 4, sm: 5 }, bgcolor: "background.default", borderColor: "border.default" }}
+          sx={{
+            p: { xs: 4, sm: 5 },
+            bgcolor: "background.default",
+            borderColor: "border.default",
+          }}
         >
           <Typography component="h2" sx={{ fontWeight: 600 }}>
-            Project roles are not available yet
+            Project user role
           </Typography>
           <Typography sx={{ mt: 1, fontSize: 13, color: "text.secondary" }}>
-            Role definitions and permission management will appear here when the
-            project authentication service is implemented.
+            Signed-in project users receive the authenticated role. Access to
+            rows is configured with database RLS policies.
           </Typography>
         </Paper>
       )}
@@ -386,15 +379,27 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
       {tab === "settings" && (
         <Paper
           variant="outlined"
-          sx={{ p: { xs: 4, sm: 5 }, bgcolor: "background.default", borderColor: "border.default" }}
+          sx={{
+            p: { xs: 4, sm: 5 },
+            bgcolor: "background.default",
+            borderColor: "border.default",
+          }}
         >
           <Typography component="h2" sx={{ fontWeight: 600 }}>
-            Authentication settings are not available yet
+            Authentication settings
           </Typography>
           <Typography sx={{ mt: 1, fontSize: 13, color: "text.secondary" }}>
-            Provider configuration, sign-in policies, and project auth settings
-            are not connected to a project API.
+            Email/password signup and signin are available through the project
+            auth API. Provider and redirect URL settings are not implemented.
           </Typography>
+          <Button
+            component={Link}
+            href={`/dashboard/projects/${encodeURIComponent(projectId)}/docs`}
+            variant="outlined"
+            sx={{ mt: 3, textTransform: "none" }}
+          >
+            View integration docs
+          </Button>
         </Paper>
       )}
     </Stack>

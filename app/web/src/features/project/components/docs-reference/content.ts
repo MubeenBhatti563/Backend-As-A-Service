@@ -103,8 +103,57 @@ export function createProjectDocs(
       },
     ),
     section(
+      "project-auth",
+      "3. Sign in your app users",
+      "Create project users with email and password. Signup and signin require the project anon API key. Access tokens last 15 minutes; refresh tokens last 30 days and rotate on each refresh. Email verification and password recovery are not available yet.",
+      {
+        typescript: lines(
+          `const authUrl = "${api}/client/${projectId}/auth";`,
+          'const headers = { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" };',
+          'const signedIn = await fetch(`${authUrl}/signin`, {',
+          '  method: "POST",',
+          "  headers,",
+          '  body: JSON.stringify({ email, password }),',
+          "}).then((response) => response.json());",
+          `const rows = await fetch("${endpoint}?limit=20", {`,
+          '  headers: { "x-api-key": "<pk_live_...>", Authorization: `Bearer ${signedIn.data.accessToken}` },',
+          "}).then((response) => response.json());",
+          'const refreshed = await fetch(`${authUrl}/refresh`, {',
+          '  method: "POST",',
+          "  headers,",
+          '  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),',
+          "}).then((response) => response.json());",
+        ),
+        javascript: lines(
+          `const authUrl = "${api}/client/${projectId}/auth";`,
+          'const headers = { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" };',
+          'const signedIn = await fetch(`${authUrl}/signin`, {',
+          '  method: "POST",',
+          "  headers,",
+          '  body: JSON.stringify({ email, password }),',
+          "}).then((response) => response.json());",
+          `const rows = await fetch("${endpoint}?limit=20", {`,
+          '  headers: { "x-api-key": "<pk_live_...>", Authorization: `Bearer ${signedIn.data.accessToken}` },',
+          "}).then((response) => response.json());",
+          'const refreshed = await fetch(`${authUrl}/refresh`, {',
+          '  method: "POST",',
+          "  headers,",
+          '  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),',
+          "}).then((response) => response.json());",
+        ),
+        curl: lines(
+          `curl -X POST '${api}/client/${projectId}/auth/signin' \\`,
+          `  -H 'x-api-key: ${key}' -H 'Content-Type: application/json' \\`,
+          `  -d '{"email":"you@example.com","password":"<password>"}'`,
+          "",
+          `curl '${endpoint}?limit=20' \\`,
+          `  -H 'x-api-key: ${key}' -H 'Authorization: Bearer <access-token>'`,
+        ),
+      },
+    ),
+    section(
       "read",
-      "3. Read and filter rows",
+      "4. Read and filter rows",
       "GET supports select, filters, order, limit, and offset. Filters are a URL-encoded JSON array; multiple filters are combined with AND. The response includes pagination.hasMore.",
       {
         typescript: lines(
@@ -130,7 +179,7 @@ export function createProjectDocs(
     ),
     section(
       "write",
-      "4. Insert, update, and delete",
+      "5. Insert, update, and delete",
       "POST accepts a JSON object of writable columns. PATCH accepts { filters, values } and requires at least one filter. DELETE accepts filters in the query string and also requires at least one filter. Replace example column names and values with this table's schema.",
       {
         typescript: lines(
@@ -185,8 +234,8 @@ export function createProjectDocs(
     ),
     section(
       "rls",
-      "5. Row-level security",
-      "Anon keys can access only tables with RLS enabled and policies that grant the requested operation. The anon role claim is set for policy evaluation, but there is no end-user JWT support yet, so auth.uid() is NULL. Service keys bypass RLS and must remain server-side.",
+      "6. Row-level security",
+      "Anon keys without a user JWT use the anon role. Valid project-user JWTs use the authenticated role and set auth.uid() to that user's ID. Policies still control all table access. Service keys bypass RLS and must remain server-side.",
       {
         typescript:
           'if (!response.ok) throw new Error(`Request failed: ${response.status}`);',

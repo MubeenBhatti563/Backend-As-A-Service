@@ -46,6 +46,9 @@ export const API_ENDPOINTS = {
     OVERVIEW: (id: string) => `/project/${enc(id)}/overview`,
     USAGE: (id: string) => `/project/${enc(id)}/usage`,
     SETTINGS: (id: string) => `/project/${enc(id)}/settings`,
+    AUTH_USERS: (id: string) => `/project/${enc(id)}/auth/users`,
+    AUTH_USER: (id: string, userId: string) =>
+      `/project/${enc(id)}/auth/users/${enc(userId)}`,
     API_KEYS: (id: string) => `/project/${enc(id)}/api-keys`,
     REGENERATE_API_KEYS: (id: string) =>
       `/project/${enc(id)}/api-keys/regenerate`,
