@@ -197,11 +197,28 @@ user details through session-protected routes:
 
 - `GET /api/v1/project/:projectId/auth/users?q=&limit=25&offset=0`
 - `GET /api/v1/project/:projectId/auth/users/:userId`
+- `POST /api/v1/project/:projectId/auth/users`
+- `PATCH` and `DELETE /api/v1/project/:projectId/auth/users/:userId`
+- `PATCH /api/v1/project/:projectId/auth/users/:userId/password`
+- `GET /api/v1/project/:projectId/auth/users/:userId/sessions`
+- `DELETE /api/v1/project/:projectId/auth/users/:userId/sessions/:sessionId`
+- `GET` and `PATCH /api/v1/project/:projectId/auth/users/settings`
+- `GET /api/v1/project/:projectId/auth/users/events?userId=`
 
 These routes require the signed-in project owner, verify project ownership,
-and return profile metadata without password hashes. User creation remains
-available through the client signup endpoint; dashboard role editing, session
-history, and security-event management are not implemented.
+and return profile metadata without password hashes. The dashboard can create,
+verify/unverify, disable/enable, delete users, and set a temporary password.
+Disabling a user blocks their access JWT on each API request; password reset,
+disable, delete, and individual session revocation invalidate refresh tokens.
+Access JWTs already issued remain valid for at most 15 minutes after refresh
+revocation. The fixed `authenticated` database role is not user-editable;
+authorization is defined through RLS policies. Public signup can be disabled
+in project auth settings. Auth events cover successful signup/signin, refresh,
+signout, and dashboard account/session/settings changes.
+
+Email delivery/verification workflows, self-service password recovery,
+external identity providers, and device-level session metadata are not
+implemented.
 
 Configure a unique random `PROJECT_AUTH_JWT_SECRET` of at least 32 characters.
 Do not reuse the platform dashboard JWT or session secret. Existing databases

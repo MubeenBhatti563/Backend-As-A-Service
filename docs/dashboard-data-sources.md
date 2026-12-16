@@ -79,8 +79,12 @@ Realtime, Edge Functions, AI Assistant and Logs currently render a shared
 "Coming soon" page with planned capabilities; they are not functional service
 interfaces yet. Project-user signup/signin and RLS identity are available
 through the client auth API. The dashboard Auth page lists real project users
-and their details through owner-session-protected project APIs; role editing,
-session history, and security-event management are not available yet.
+and their details through owner-session-protected project APIs. Owners can
+create, verify, disable, delete, or reset user passwords; inspect/revoke
+refresh-token sessions; review auth events; and disable public signups. The
+database role remains fixed to `authenticated`, with authorization governed by
+RLS policies. Email delivery, external providers, and device-level session
+metadata are not implemented.
 Storage buckets/files are backed by the APIs above; folder management,
 fine-grained storage policies, and CDN provider provisioning are not
 implemented. Project Settings **General**,
