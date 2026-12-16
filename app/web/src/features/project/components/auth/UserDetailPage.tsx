@@ -1,24 +1,44 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Alert,
   Avatar,
   Box,
   Breadcrumbs,
+  Button,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Paper,
   Stack,
   Tab,
   Tabs,
+  TextField,
   Typography,
 } from "@mui/material";
-import { IconCircleCheck, IconX } from "@tabler/icons-react";
+import {
+  IconCircleCheck,
+  IconRefresh,
+  IconX,
+} from "@tabler/icons-react";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { Panel } from "./detail/Panel";
-import { fetchProjectAuthUser } from "./api";
-import type { AuthUser } from "./types";
+import {
+  deleteProjectAuthUser,
+  fetchProjectAuthEvents,
+  fetchProjectAuthSessions,
+  fetchProjectAuthUser,
+  revokeProjectAuthSession,
+  resetProjectAuthUserPassword,
+  updateProjectAuthUser,
+} from "./api";
+import type { AuthEvent, AuthSession, AuthUser } from "./types";
 
 type DetailTab = "profile" | "sessions" | "security";
 
@@ -116,15 +136,11 @@ function ProfileMetadata({ user }: { user: AuthUser }) {
   );
 }
 
-function UnavailablePanel({ title, message }: { title: string; message: string }) {
-  return (
-    <Panel component="section" aria-label={title}>
-      <Typography component="h2" sx={{ fontWeight: 600 }}>
-        {title}
-      </Typography>
-      <Alert severity="info">{message}</Alert>
-    </Panel>
-  );
+function formatEventName(eventType: string) {
+  return eventType
+    .split(".")
+    .map((part) => part.replaceAll("_", " "))
+    .join(" · ");
 }
 
 export function UserDetailPage({
@@ -135,6 +151,7 @@ export function UserDetailPage({
   userId: string;
 }) {
   const [tab, setTab] = useState<DetailTab>("profile");
+  const router = useRouter();
   const [result, setResult] = useState<{
     key: string;
     user?: AuthUser;
@@ -145,6 +162,25 @@ export function UserDetailPage({
   const user = isCurrentResult ? result.user ?? null : null;
   const error = isCurrentResult ? result.error ?? "" : "";
   const loading = !isCurrentResult;
+  const [relatedResult, setRelatedResult] = useState<{
+    key: string;
+    sessions?: AuthSession[];
+    events?: AuthEvent[];
+    error?: string;
+  } | null>(null);
+  const relatedKey = `${requestKey}:${tab}`;
+  const hasRelatedResult = relatedResult?.key === relatedKey;
+  const sessions = hasRelatedResult ? relatedResult.sessions ?? [] : [];
+  const events = hasRelatedResult ? relatedResult.events ?? [] : [];
+  const relatedError = hasRelatedResult ? relatedResult.error ?? "" : "";
+  const relatedLoading =
+    (tab === "sessions" || tab === "security") && !hasRelatedResult;
+  const [actionError, setActionError] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [relatedVersion, setRelatedVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +200,115 @@ export function UserDetailPage({
       active = false;
     };
   }, [projectId, requestKey, userId]);
+
+  useEffect(() => {
+    if (!user || (tab !== "sessions" && tab !== "security")) return;
+    let active = true;
+    const request =
+      tab === "sessions"
+        ? fetchProjectAuthSessions(projectId, userId).then((value) => {
+            if (active) setRelatedResult({ key: relatedKey, sessions: value });
+          })
+        : fetchProjectAuthEvents(projectId, 50, userId).then((value) => {
+            if (active) {
+              setRelatedResult({ key: relatedKey, events: value });
+            }
+          });
+    request
+      .catch((failure: unknown) => {
+        if (active) {
+          setRelatedResult({
+            key: relatedKey,
+            error: getErrorMessage(failure, `Could not load user ${tab}.`),
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, relatedKey, relatedVersion, tab, user, userId]);
+
+  const updateAccount = async (input: {
+    emailVerified?: boolean;
+    disabled?: boolean;
+  }) => {
+    setActionLoading(true);
+    setActionError("");
+    try {
+      const updated = await updateProjectAuthUser(projectId, userId, input);
+      setResult({ key: requestKey, user: updated });
+    } catch (failure) {
+      setActionError(
+        getErrorMessage(failure, "Could not update project user."),
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const revokeSession = async (sessionId: string) => {
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await revokeProjectAuthSession(projectId, userId, sessionId);
+      setRelatedResult((current) => {
+        if (current?.key !== relatedKey || !current.sessions) return current;
+        return {
+          ...current,
+          sessions: current.sessions.map((session) =>
+            session.id === sessionId
+              ? {
+                  ...session,
+                  status: "revoked",
+                  revokedAt: new Date().toISOString(),
+                }
+              : session,
+          ),
+        };
+      });
+    } catch (failure) {
+      setActionError(
+        getErrorMessage(failure, "Could not revoke project-user session."),
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const removeUser = async () => {
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await deleteProjectAuthUser(projectId, userId);
+      router.push(`/dashboard/projects/${encodeURIComponent(projectId)}/auth`);
+    } catch (failure) {
+      setActionError(getErrorMessage(failure, "Could not delete project user."));
+      setActionLoading(false);
+      setDeleteOpen(false);
+    }
+  };
+
+  const resetPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await resetProjectAuthUserPassword(
+        projectId,
+        userId,
+        temporaryPassword,
+      );
+      setTemporaryPassword("");
+      setPasswordOpen(false);
+      setRelatedVersion((version) => version + 1);
+    } catch (failure) {
+      setActionError(
+        getErrorMessage(failure, "Could not reset the project-user password."),
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const name = user ? displayName(user) : "Project user";
   const initials = name.slice(0, 2).toUpperCase();
@@ -202,6 +347,7 @@ export function UserDetailPage({
 
       {user && (
         <>
+          {actionError && <Alert severity="error">{actionError}</Alert>}
           <Paper
             variant="outlined"
             sx={{
@@ -240,9 +386,47 @@ export function UserDetailPage({
                     overflowWrap: "anywhere",
                   }}
                 >
-                  {user.email} · {user.role}
+                  {user.email} · {user.role} · {user.disabled ? "Disabled" : "Active"}
                 </Typography>
               </Box>
+            </Stack>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={actionLoading}
+                onClick={() =>
+                  void updateAccount({ emailVerified: !user.emailVerified })
+                }
+              >
+                {user.emailVerified ? "Mark unverified" : "Mark verified"}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color={user.disabled ? "success" : "warning"}
+                disabled={actionLoading}
+                onClick={() => void updateAccount({ disabled: !user.disabled })}
+              >
+                {user.disabled ? "Enable account" : "Disable account"}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={actionLoading}
+                onClick={() => setPasswordOpen(true)}
+              >
+                Set temporary password
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                disabled={actionLoading}
+                onClick={() => setDeleteOpen(true)}
+              >
+                Delete user
+              </Button>
             </Stack>
           </Paper>
 
@@ -278,19 +462,171 @@ export function UserDetailPage({
             <ProfileMetadata user={user} />
           )}
           {tab === "sessions" && (
-            <UnavailablePanel
-              title="Sessions"
-              message="Project refresh tokens are rotated and revocable, but device/session history is not currently exposed in the dashboard."
-            />
+            <Panel component="section" aria-label="User sessions">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <IconRefresh size={18} />
+                <Typography component="h2" sx={{ fontWeight: 600 }}>
+                  Refresh-token sessions
+                </Typography>
+              </Stack>
+              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                Revoking a session prevents refresh. An existing access token
+                remains usable until its 15-minute expiry.
+              </Typography>
+              {relatedError && <Alert severity="error">{relatedError}</Alert>}
+              {relatedLoading ? (
+                <CircularProgress size={20} />
+              ) : sessions.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+                  No sessions found.
+                </Typography>
+              ) : (
+                <Stack spacing={2}>
+                  {sessions.map((session) => (
+                    <Stack
+                      key={session.id}
+                      direction={{ xs: "column", sm: "row" }}
+                      spacing={2}
+                      sx={{
+                        alignItems: { sm: "center" },
+                        justifyContent: "space-between",
+                        borderBottom: 1,
+                        borderColor: "border.default",
+                        pb: 2,
+                      }}
+                    >
+                      <Box>
+                        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                          {session.status.toUpperCase()}
+                        </Typography>
+                        <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                          Created {formatDate(session.createdAt)} · expires{" "}
+                          {formatDate(session.expiresAt)}
+                        </Typography>
+                      </Box>
+                      {session.status === "active" && (
+                        <Button
+                          size="small"
+                          color="error"
+                          disabled={actionLoading}
+                          onClick={() => void revokeSession(session.id)}
+                        >
+                          Revoke session
+                        </Button>
+                      )}
+                    </Stack>
+                  ))}
+                </Stack>
+              )}
+            </Panel>
           )}
           {tab === "security" && (
-            <UnavailablePanel
-              title="Security events"
-              message="Project-user security event history is not currently recorded."
-            />
+            <Panel component="section" aria-label="Security log">
+              <Typography component="h2" sx={{ fontWeight: 600 }}>
+                Security events
+              </Typography>
+              {relatedError && <Alert severity="error">{relatedError}</Alert>}
+              {relatedLoading ? (
+                <CircularProgress size={20} />
+              ) : events.length === 0 ? (
+                <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+                  No recorded security events for this user.
+                </Typography>
+              ) : (
+                <Stack spacing={2}>
+                  {events.map((event) => (
+                    <Box
+                      key={event.id}
+                      sx={{
+                        borderBottom: 1,
+                        borderColor: "border.default",
+                        pb: 2,
+                      }}
+                    >
+                      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                        {formatEventName(event.eventType)}
+                      </Typography>
+                      <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                        {formatDate(event.createdAt)}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              )}
+            </Panel>
           )}
         </>
       )}
+      <Dialog
+        open={deleteOpen}
+        onClose={() => !actionLoading && setDeleteOpen(false)}
+        aria-labelledby="delete-project-user-title"
+      >
+        <DialogTitle id="delete-project-user-title">Delete project user?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            This permanently deletes {user?.email} and revokes their refresh
+            sessions. Existing access tokens expire within 15 minutes.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button onClick={() => setDeleteOpen(false)} disabled={actionLoading}>
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => void removeUser()}
+            disabled={actionLoading}
+          >
+            Delete user
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={passwordOpen}
+        onClose={() => !actionLoading && setPasswordOpen(false)}
+        aria-labelledby="reset-project-user-password-title"
+      >
+        <form onSubmit={resetPassword}>
+          <DialogTitle id="reset-project-user-password-title">
+            Set a temporary password
+          </DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <Alert severity="warning">
+                This replaces the user’s password and revokes all refresh
+                sessions. Existing access tokens may work for up to 15 minutes.
+                Share the temporary password securely.
+              </Alert>
+              <TextField
+                autoFocus
+                label="Temporary password"
+                type="password"
+                required
+                value={temporaryPassword}
+                onChange={(event) => setTemporaryPassword(event.target.value)}
+                slotProps={{ htmlInput: { minLength: 12, maxLength: 128 } }}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 3 }}>
+            <Button
+              onClick={() => setPasswordOpen(false)}
+              disabled={actionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={actionLoading}
+            >
+              Update password
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </Stack>
   );
 }

@@ -9,6 +9,7 @@ import {
   CircularProgress,
   Paper,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -19,10 +20,20 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
-import { IconCircleCheck, IconSearch, IconUsers } from "@tabler/icons-react";
+import {
+  IconCircleCheck,
+  IconPlus,
+  IconSearch,
+  IconUsers,
+} from "@tabler/icons-react";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { UnderlineTabs } from "../shared/UnderlineTabs";
-import { fetchProjectAuthUsers } from "./api";
+import {
+  fetchProjectAuthSettings,
+  fetchProjectAuthUsers,
+  updateProjectAuthSettings,
+} from "./api";
+import { CreateAuthUserDialog } from "./CreateAuthUserDialog";
 import type { AuthUser, AuthUserList } from "./types";
 
 type AuthTab = "users" | "roles" | "settings";
@@ -85,7 +96,7 @@ function UserTable({
       >
         <TableHead>
           <TableRow>
-            {["User", "Role", "Email verification", "Last sign in", "Created"].map(
+            {["User", "Role", "Account", "Email verification", "Last sign in", "Created"].map(
               (label) => (
                 <TableCell
                   key={label}
@@ -131,6 +142,9 @@ function UserTable({
                 </Box>
               </TableCell>
               <TableCell sx={{ fontSize: 12 }}>{user.role}</TableCell>
+              <TableCell sx={{ fontSize: 12 }}>
+                {user.disabled ? "Disabled" : "Active"}
+              </TableCell>
               <TableCell>
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                   <Typography sx={{ fontSize: 12 }}>
@@ -209,9 +223,21 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [result, setResult] = useState<AuthUserList | null>(null);
+  const [resultState, setResultState] = useState<{
+    key: string;
+    value: AuthUserList;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [allowSignups, setAllowSignups] = useState(true);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsProjectId, setSettingsProjectId] = useState<string | null>(null);
+  const [settingsLoadKey, setSettingsLoadKey] = useState(0);
+  const queryKey = `${projectId}:${search.trim()}:${page}:${pageSize}:${reloadKey}`;
+  const result = resultState?.key === queryKey ? resultState.value : null;
 
   useEffect(() => {
     let active = true;
@@ -224,7 +250,7 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
         offset: page * pageSize,
       })
         .then((response) => {
-          if (active) setResult(response);
+          if (active) setResultState({ key: queryKey, value: response });
         })
         .catch((failure: unknown) => {
           if (active) {
@@ -242,7 +268,46 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [page, pageSize, projectId, search]);
+  }, [page, pageSize, projectId, queryKey, reloadKey, search]);
+
+  useEffect(() => {
+    if (tab !== "settings" || settingsProjectId === projectId) return;
+    let active = true;
+    fetchProjectAuthSettings(projectId)
+      .then((settings) => {
+        if (active) {
+          setAllowSignups(settings.allowSignups);
+          setSettingsProjectId(projectId);
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active) {
+          setSettingsError(
+            getErrorMessage(failure, "Could not load authentication settings."),
+          );
+        }
+      })
+    return () => {
+      active = false;
+    };
+  }, [projectId, settingsLoadKey, settingsProjectId, tab]);
+
+  const saveSignupSetting = async (enabled: boolean) => {
+    setAllowSignups(enabled);
+    setSettingsSaving(true);
+    setSettingsError("");
+    try {
+      await updateProjectAuthSettings(projectId, { allowSignups: enabled });
+      setSettingsProjectId(projectId);
+    } catch (failure) {
+      setAllowSignups(!enabled);
+      setSettingsError(
+        getErrorMessage(failure, "Could not update signup settings."),
+      );
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
 
   return (
     <Stack spacing={{ xs: 4, md: 5 }} useFlexGap sx={{ minWidth: 0 }}>
@@ -257,11 +322,6 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
           Users created by your applications through project authentication.
         </Typography>
       </Box>
-
-      <Alert severity="info">
-        Users sign up through the project auth API. User role editing, sessions,
-        and provider settings are not available in the dashboard yet.
-      </Alert>
 
       <UnderlineTabs
         ariaLabel="Authentication sections"
@@ -287,6 +347,11 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
               label="Verified emails"
               value={result?.verifiedCount ?? 0}
               icon={<IconCircleCheck size={18} />}
+            />
+            <UserStat
+              label="Disabled accounts"
+              value={result?.disabledCount ?? 0}
+              icon={<IconUsers size={18} />}
             />
           </Stack>
 
@@ -332,6 +397,14 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
                 sx={{ width: { xs: "100%", md: 320 } }}
               />
               {loading && <CircularProgress size={20} aria-label="Loading users" />}
+              <Button
+                variant="contained"
+                startIcon={<IconPlus size={16} />}
+                onClick={() => setCreateOpen(true)}
+                sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+              >
+                Add user
+              </Button>
             </Stack>
 
             {error && (
@@ -370,8 +443,10 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
             Project user role
           </Typography>
           <Typography sx={{ mt: 1, fontSize: 13, color: "text.secondary" }}>
-            Signed-in project users receive the authenticated role. Access to
-            rows is configured with database RLS policies.
+            All project users have the fixed authenticated role. This is a
+            database request role, not an app-specific role system. Authorize
+            users and groups of rows with PostgreSQL RLS policies such as
+            auth.uid() = user_id.
           </Typography>
         </Paper>
       )}
@@ -385,23 +460,75 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
             borderColor: "border.default",
           }}
         >
-          <Typography component="h2" sx={{ fontWeight: 600 }}>
-            Authentication settings
-          </Typography>
-          <Typography sx={{ mt: 1, fontSize: 13, color: "text.secondary" }}>
-            Email/password signup and signin are available through the project
-            auth API. Provider and redirect URL settings are not implemented.
-          </Typography>
-          <Button
-            component={Link}
-            href={`/dashboard/projects/${encodeURIComponent(projectId)}/docs`}
-            variant="outlined"
-            sx={{ mt: 3, textTransform: "none" }}
-          >
-            View integration docs
-          </Button>
+          <Stack spacing={3}>
+            <Typography component="h2" sx={{ fontWeight: 600 }}>
+              Authentication settings
+            </Typography>
+            {settingsError && (
+              <Alert
+                severity="error"
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      setSettingsError("");
+                      setSettingsLoadKey((key) => key + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              >
+                {settingsError}
+              </Alert>
+            )}
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: "center", justifyContent: "space-between" }}
+            >
+              <Box>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                  Allow public signups
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  When disabled, signup requests are rejected. Existing users
+                  can still sign in.
+                </Typography>
+              </Box>
+              <Switch
+                checked={allowSignups}
+                disabled={settingsProjectId !== projectId || settingsSaving}
+                onChange={(_, checked) => void saveSignupSetting(checked)}
+                slotProps={{ input: { "aria-label": "Allow public signups" } }}
+              />
+            </Stack>
+            {(settingsProjectId !== projectId || settingsSaving) && (
+              <CircularProgress size={18} aria-label="Loading or saving settings" />
+            )}
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              User role is fixed to authenticated. Configure access through
+              database RLS policies. Email verification, password recovery, and
+              external providers are not available yet.
+            </Typography>
+            <Button
+              component={Link}
+              href={`/dashboard/projects/${encodeURIComponent(projectId)}/docs`}
+              variant="outlined"
+              sx={{ alignSelf: "flex-start", textTransform: "none" }}
+            >
+              View integration docs
+            </Button>
+          </Stack>
         </Paper>
       )}
+      <CreateAuthUserDialog
+        projectId={projectId}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => setReloadKey((key) => key + 1)}
+      />
     </Stack>
   );
 }

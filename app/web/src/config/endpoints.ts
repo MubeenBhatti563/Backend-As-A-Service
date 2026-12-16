@@ -49,6 +49,14 @@ export const API_ENDPOINTS = {
     AUTH_USERS: (id: string) => `/project/${enc(id)}/auth/users`,
     AUTH_USER: (id: string, userId: string) =>
       `/project/${enc(id)}/auth/users/${enc(userId)}`,
+    AUTH_USER_PASSWORD: (id: string, userId: string) =>
+      `/project/${enc(id)}/auth/users/${enc(userId)}/password`,
+    AUTH_SETTINGS: (id: string) => `/project/${enc(id)}/auth/users/settings`,
+    AUTH_EVENTS: (id: string) => `/project/${enc(id)}/auth/users/events`,
+    AUTH_USER_SESSIONS: (id: string, userId: string) =>
+      `/project/${enc(id)}/auth/users/${enc(userId)}/sessions`,
+    AUTH_USER_SESSION: (id: string, userId: string, sessionId: string) =>
+      `/project/${enc(id)}/auth/users/${enc(userId)}/sessions/${enc(sessionId)}`,
     API_KEYS: (id: string) => `/project/${enc(id)}/api-keys`,
     REGENERATE_API_KEYS: (id: string) =>
       `/project/${enc(id)}/api-keys/regenerate`,
