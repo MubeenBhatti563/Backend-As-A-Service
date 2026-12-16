@@ -65,7 +65,7 @@ export function DatabaseActionDialog({
           flexDirection: "column",
           height: fullScreen ? "100dvh" : "min(780px, calc(100dvh - 64px))",
           minHeight: 0,
-          bgcolor: "background.paper",
+          bgcolor: "background.input",
         }}
       >
         <DialogTitle
@@ -129,7 +129,7 @@ export function DatabaseActionDialog({
             py: 2,
             borderTop: "1px solid",
             borderColor: "border.default",
-            bgcolor: "background.paper",
+            bgcolor: "background.input",
           }}
         >
           <Button
@@ -144,7 +144,7 @@ export function DatabaseActionDialog({
               textTransform: "none",
               fontWeight: 500,
               "&:hover": {
-                bgcolor: "rgba(255,255,255,0.08)",
+                bgcolor: "background.default",
                 borderColor: "text.disabled",
               },
             }}

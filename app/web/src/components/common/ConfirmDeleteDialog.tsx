@@ -79,7 +79,7 @@ export function ConfirmDeleteDialog({
             width: 480,
             maxWidth: "calc(100% - 32px)",
             m: 4,
-            bgcolor: "background.default",
+            bgcolor: "background.input",
             backgroundImage: "none",
             border: 1,
             borderColor: "border.default",
@@ -238,7 +238,7 @@ export function ConfirmDeleteDialog({
               px: 4,
               border: 1,
               borderColor: "border.strong",
-              bgcolor: "rgba(255, 255, 255, 0.05)",
+              bgcolor: "background.elevated",
               borderRadius: 1,
               color: "text.primary",
               fontSize: 14,
@@ -246,7 +246,7 @@ export function ConfirmDeleteDialog({
               lineHeight: "18px",
               "&:hover": {
                 borderColor: "text.secondary",
-                bgcolor: "rgba(255, 255, 255, 0.1)",
+                bgcolor: "background.default",
                 color: "text.primary",
               },
             }}

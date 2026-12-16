@@ -38,7 +38,7 @@ export function ConfirmDeleteDialog({
         paper: {
           sx: {
             borderRadius: "12px",
-            bgcolor: "background.paper",
+            bgcolor: "background.input",
             backgroundImage: "none",
             border: "1px solid",
             borderColor: "border.default",
@@ -61,13 +61,13 @@ export function ConfirmDeleteDialog({
           disabled={submitting}
           sx={{
             color: "text.primary",
-            bgcolor: "rgba(255, 255, 255, 0.05)",
+            bgcolor: "background.elevated",
             border: "1px solid",
             borderColor: "border.strong",
             textTransform: "none",
             fontWeight: 500,
             "&:hover": {
-              bgcolor: "rgba(255, 255, 255, 0.1)",
+              bgcolor: "background.default",
               borderColor: "text.secondary",
             },
           }}

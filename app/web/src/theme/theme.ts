@@ -425,7 +425,7 @@ export const theme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          backgroundColor: colors.background.paper,
+          backgroundColor: colors.background.input,
           border: `1px solid ${colors.border.default}`,
           borderRadius: 16,
           boxShadow: "0 16px 32px #00000080",
@@ -436,7 +436,24 @@ export const theme = createTheme({
     MuiDialogContent: {
       styleOverrides: {
         root: {
-          backgroundColor: colors.background.paper,
+          backgroundColor: colors.background.input,
+        },
+      },
+    },
+
+    MuiDialogActions: {
+      styleOverrides: {
+        root: {
+          "& > .MuiButton-root:first-of-type:not(.MuiButton-contained)": {
+            color: colors.text.primary,
+            backgroundColor: colors.background.elevated,
+            border: `1px solid ${colors.border.strong}`,
+            textTransform: "none",
+            "&:hover": {
+              backgroundColor: colors.background.default,
+              borderColor: colors.text.secondary,
+            },
+          },
         },
       },
     },
