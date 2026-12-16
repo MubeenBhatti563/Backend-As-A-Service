@@ -45,8 +45,12 @@ export class ProjectUserAdminPasswordDto extends createZodDto(
 ) {}
 
 export const projectUserAuthSettingsSchema = z
-  .object({ allowSignups: z.boolean() })
-  .strict();
+  .object({
+    allowSignups: z.boolean().optional(),
+    requireEmailVerification: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0);
 
 export class ProjectUserAuthSettingsDto extends createZodDto(
   projectUserAuthSettingsSchema,

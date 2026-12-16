@@ -33,10 +33,13 @@ describe('EmailProcessor', () => {
               if (key === 'FRONTEND_URL') return 'http://localhost:4000';
               return '';
             }),
-            get: jest.fn().mockImplementation((key: string, defaultVal?: string) => {
-              if (key === 'EMAIL_FROM') return 'DevStack Auth <test@example.com>';
-              return defaultVal;
-            }),
+            get: jest
+              .fn()
+              .mockImplementation((key: string, defaultVal?: string) => {
+                if (key === 'EMAIL_FROM')
+                  return 'DevStack Auth <test@example.com>';
+                return defaultVal;
+              }),
           },
         },
       ],
@@ -78,7 +81,37 @@ describe('EmailProcessor', () => {
           from: 'DevStack Auth <test@example.com>',
           to: ['user@example.com'],
           subject: expect.stringContaining('Verify'),
-          html: expect.stringContaining('http://localhost:4000/auth/verify-email?token=token_abc_123'),
+          html: expect.stringContaining(
+            'http://localhost:4000/auth/verify-email?token=token_abc_123',
+          ),
+        }),
+      );
+    });
+
+    it('sends project verification links to the project-user confirmation page', async () => {
+      mockResendSend.mockResolvedValue({
+        data: { id: 'resend_project_verify_123' },
+        error: null,
+      });
+
+      const job = {
+        id: 'job_project_verify',
+        name: EMAIL_JOBS.VERIFICATION,
+        attemptsMade: 0,
+        data: {
+          email: 'user@example.com',
+          token: 'token abc',
+          projectId: 'project-123',
+        },
+      } as unknown as Job;
+
+      await processor.process(job);
+
+      expect(mockResendSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          html: expect.stringContaining(
+            'http://localhost:4000/auth/project-verify-email?projectId=project-123&token=token%20abc',
+          ),
         }),
       );
     });
@@ -160,7 +193,37 @@ describe('EmailProcessor', () => {
           from: 'DevStack Auth <test@example.com>',
           to: ['reset@example.com'],
           subject: expect.stringContaining('Reset'),
-          html: expect.stringContaining('http://localhost:4000/auth/reset-password?token=reset_token_789'),
+          html: expect.stringContaining(
+            'http://localhost:4000/auth/reset-password?token=reset_token_789',
+          ),
+        }),
+      );
+    });
+
+    it('sends project password reset links to the project-user reset page', async () => {
+      mockResendSend.mockResolvedValue({
+        data: { id: 'resend_project_reset_123' },
+        error: null,
+      });
+
+      const job = {
+        id: 'job_project_reset',
+        name: EMAIL_JOBS.PASSWORD_RESET,
+        attemptsMade: 0,
+        data: {
+          email: 'reset@example.com',
+          token: 'reset token',
+          projectId: 'project-123',
+        },
+      } as unknown as Job;
+
+      await processor.process(job);
+
+      expect(mockResendSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          html: expect.stringContaining(
+            'http://localhost:4000/auth/project-reset-password?projectId=project-123&token=reset%20token',
+          ),
         }),
       );
     });
@@ -191,7 +254,9 @@ describe('EmailProcessor', () => {
       } as unknown as Job;
 
       expect(() => processor.onCompleted(job)).not.toThrow();
-      expect(() => processor.onFailed(job, new Error('Network timeout'))).not.toThrow();
+      expect(() =>
+        processor.onFailed(job, new Error('Network timeout')),
+      ).not.toThrow();
     });
   });
 });

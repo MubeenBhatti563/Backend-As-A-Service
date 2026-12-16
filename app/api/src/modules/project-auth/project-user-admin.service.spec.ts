@@ -16,6 +16,7 @@ describe('ProjectUserAdminService', () => {
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
+    projectUserAuthToken: { deleteMany: jest.fn() },
     projectUserAuthEvent: { create: jest.fn() },
     projectAuthSettings: {
       findUnique: jest.fn(),
@@ -38,6 +39,7 @@ describe('ProjectUserAdminService', () => {
     transaction.$executeRawUnsafe.mockResolvedValue(1);
     prisma.projectUserRefreshToken.findMany.mockResolvedValue([]);
     prisma.projectUserRefreshToken.updateMany.mockResolvedValue({ count: 1 });
+    prisma.projectUserAuthToken.deleteMany.mockResolvedValue({ count: 0 });
     prisma.projectUserAuthEvent.create.mockResolvedValue({ id: 'event-1' });
     transaction.$queryRawUnsafe
       .mockResolvedValueOnce([{ rolname: 'role_proj_0123456789' }])
@@ -204,6 +206,7 @@ describe('ProjectUserAdminService', () => {
 
     await expect(service.getSettings(projectId, ownerId)).resolves.toEqual({
       allowSignups: true,
+      requireEmailVerification: true,
       updatedAt: null,
       userRole: 'authenticated',
     });

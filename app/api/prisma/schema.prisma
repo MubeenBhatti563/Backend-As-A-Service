@@ -41,6 +41,7 @@ model Project {
 
   apiKeys                  ApiKey[]
   projectUserRefreshTokens ProjectUserRefreshToken[]
+  projectUserAuthTokens    ProjectUserAuthToken[]
   projectAuthSettings      ProjectAuthSettings?
   projectUserAuthEvents    ProjectUserAuthEvent[]
   projectUsages            ProjectUsage[]
@@ -149,13 +150,30 @@ model ProjectUserRefreshToken {
   @@map("project_user_refresh_tokens")
 }
 
+model ProjectUserAuthToken {
+  id         String                   @id @default(uuid())
+  projectId  String                   @map("project_id")
+  userId     String                   @map("user_id")
+  tokenHash  String                   @unique @map("token_hash") @db.VarChar(64)
+  type       ProjectUserAuthTokenType
+  expiresAt  DateTime                 @map("expires_at") @db.Timestamptz
+  consumedAt DateTime?                @map("consumed_at") @db.Timestamptz
+  createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  project    Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, userId, type])
+  @@index([expiresAt])
+  @@map("project_user_auth_tokens")
+}
+
 model ProjectAuthSettings {
-  id           String   @id @default(uuid())
-  projectId    String   @unique @map("project_id")
-  allowSignups Boolean  @default(true) @map("allow_signups")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id                       String   @id @default(uuid())
+  projectId                String   @unique @map("project_id")
+  allowSignups             Boolean  @default(true) @map("allow_signups")
+  requireEmailVerification Boolean  @default(true) @map("require_email_verification")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  project                  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@map("project_auth_settings")
 }
@@ -308,6 +326,11 @@ model ActivityLog {
 }
 
 enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ProjectUserAuthTokenType {
   EMAIL_VERIFICATION
   PASSWORD_RESET
 }

@@ -21,12 +21,17 @@ export class EmailService {
   /**
    * Enqueue Email Verification Link delivery
    */
-  async sendVerificationLink(email: string, token: string): Promise<void> {
+  async sendVerificationLink(
+    email: string,
+    token: string,
+    projectId?: string,
+  ): Promise<void> {
     try {
-      const job = await this.emailQueue.add(
-        EMAIL_JOBS.VERIFICATION,
-        { email, token } satisfies SendVerificationEmailPayload,
-      );
+      const job = await this.emailQueue.add(EMAIL_JOBS.VERIFICATION, {
+        email,
+        token,
+        ...(projectId ? { projectId } : {}),
+      } satisfies SendVerificationEmailPayload);
 
       this.logger.debug(
         `Queued verification email job ${job.id} for recipient ${email}`,
@@ -43,12 +48,17 @@ export class EmailService {
   /**
    * Enqueue Password Reset Link delivery
    */
-  async sendPasswordResetLink(email: string, token: string): Promise<void> {
+  async sendPasswordResetLink(
+    email: string,
+    token: string,
+    projectId?: string,
+  ): Promise<void> {
     try {
-      const job = await this.emailQueue.add(
-        EMAIL_JOBS.PASSWORD_RESET,
-        { email, token } satisfies SendPasswordResetEmailPayload,
-      );
+      const job = await this.emailQueue.add(EMAIL_JOBS.PASSWORD_RESET, {
+        email,
+        token,
+        ...(projectId ? { projectId } : {}),
+      } satisfies SendPasswordResetEmailPayload);
 
       this.logger.debug(
         `Queued password reset email job ${job.id} for recipient ${email}`,
@@ -65,10 +75,9 @@ export class EmailService {
   /** Enqueue a post-deletion notice; delivery failures are handled by caller. */
   async sendAccountDeletedNotice(email: string): Promise<void> {
     try {
-      const job = await this.emailQueue.add(
-        EMAIL_JOBS.ACCOUNT_DELETED,
-        { email } satisfies SendAccountDeletedEmailPayload,
-      );
+      const job = await this.emailQueue.add(EMAIL_JOBS.ACCOUNT_DELETED, {
+        email,
+      } satisfies SendAccountDeletedEmailPayload);
       this.logger.debug(
         `Queued account deletion email job ${job.id} for recipient ${email}`,
       );

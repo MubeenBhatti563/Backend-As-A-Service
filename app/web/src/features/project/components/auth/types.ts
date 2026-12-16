@@ -20,6 +20,7 @@ export interface AuthUserList {
 
 export interface AuthSettings {
   allowSignups: boolean;
+  requireEmailVerification: boolean;
   updatedAt: string | null;
   userRole: "authenticated";
 }

@@ -96,22 +96,27 @@ function UserTable({
       >
         <TableHead>
           <TableRow>
-            {["User", "Role", "Account", "Email verification", "Last sign in", "Created"].map(
-              (label) => (
-                <TableCell
-                  key={label}
-                  sx={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: "text.disabled",
-                    textTransform: "uppercase",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {label}
-                </TableCell>
-              ),
-            )}
+            {[
+              "User",
+              "Role",
+              "Account",
+              "Email verification",
+              "Last sign in",
+              "Created",
+            ].map((label) => (
+              <TableCell
+                key={label}
+                sx={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: "text.disabled",
+                  textTransform: "uppercase",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {label}
+              </TableCell>
+            ))}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -146,7 +151,11 @@ function UserTable({
                 {user.disabled ? "Disabled" : "Active"}
               </TableCell>
               <TableCell>
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: "center" }}
+                >
                   <Typography sx={{ fontSize: 12 }}>
                     {user.emailVerified ? "Verified" : "Unverified"}
                   </Typography>
@@ -232,37 +241,44 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [allowSignups, setAllowSignups] = useState(true);
+  const [requireEmailVerification, setRequireEmailVerification] =
+    useState(true);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsError, setSettingsError] = useState("");
-  const [settingsProjectId, setSettingsProjectId] = useState<string | null>(null);
+  const [settingsProjectId, setSettingsProjectId] = useState<string | null>(
+    null,
+  );
   const [settingsLoadKey, setSettingsLoadKey] = useState(0);
   const queryKey = `${projectId}:${search.trim()}:${page}:${pageSize}:${reloadKey}`;
   const result = resultState?.key === queryKey ? resultState.value : null;
 
   useEffect(() => {
     let active = true;
-    const timeout = window.setTimeout(() => {
-      setLoading(true);
-      setError("");
-      fetchProjectAuthUsers(projectId, {
-        q: search.trim() || undefined,
-        limit: pageSize,
-        offset: page * pageSize,
-      })
-        .then((response) => {
-          if (active) setResultState({ key: queryKey, value: response });
+    const timeout = window.setTimeout(
+      () => {
+        setLoading(true);
+        setError("");
+        fetchProjectAuthUsers(projectId, {
+          q: search.trim() || undefined,
+          limit: pageSize,
+          offset: page * pageSize,
         })
-        .catch((failure: unknown) => {
-          if (active) {
-            setError(
-              getErrorMessage(failure, "Could not load project users."),
-            );
-          }
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }, search ? 250 : 0);
+          .then((response) => {
+            if (active) setResultState({ key: queryKey, value: response });
+          })
+          .catch((failure: unknown) => {
+            if (active) {
+              setError(
+                getErrorMessage(failure, "Could not load project users."),
+              );
+            }
+          })
+          .finally(() => {
+            if (active) setLoading(false);
+          });
+      },
+      search ? 250 : 0,
+    );
 
     return () => {
       active = false;
@@ -277,6 +293,7 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
       .then((settings) => {
         if (active) {
           setAllowSignups(settings.allowSignups);
+          setRequireEmailVerification(settings.requireEmailVerification);
           setSettingsProjectId(projectId);
         }
       })
@@ -286,23 +303,28 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
             getErrorMessage(failure, "Could not load authentication settings."),
           );
         }
-      })
+      });
     return () => {
       active = false;
     };
   }, [projectId, settingsLoadKey, settingsProjectId, tab]);
 
-  const saveSignupSetting = async (enabled: boolean) => {
-    setAllowSignups(enabled);
+  const saveAuthSettings = async (
+    next: { allowSignups: boolean; requireEmailVerification: boolean },
+    rollback: { allowSignups: boolean; requireEmailVerification: boolean },
+  ) => {
+    setAllowSignups(next.allowSignups);
+    setRequireEmailVerification(next.requireEmailVerification);
     setSettingsSaving(true);
     setSettingsError("");
     try {
-      await updateProjectAuthSettings(projectId, { allowSignups: enabled });
+      await updateProjectAuthSettings(projectId, next);
       setSettingsProjectId(projectId);
     } catch (failure) {
-      setAllowSignups(!enabled);
+      setAllowSignups(rollback.allowSignups);
+      setRequireEmailVerification(rollback.requireEmailVerification);
       setSettingsError(
-        getErrorMessage(failure, "Could not update signup settings."),
+        getErrorMessage(failure, "Could not update authentication settings."),
       );
     } finally {
       setSettingsSaving(false);
@@ -387,7 +409,9 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
                 slotProps={{
                   input: {
                     startAdornment: (
-                      <Box sx={{ display: "flex", mr: 1, color: "text.disabled" }}>
+                      <Box
+                        sx={{ display: "flex", mr: 1, color: "text.disabled" }}
+                      >
                         <IconSearch size={16} />
                       </Box>
                     ),
@@ -396,7 +420,9 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
                 }}
                 sx={{ width: { xs: "100%", md: 320 } }}
               />
-              {loading && <CircularProgress size={20} aria-label="Loading users" />}
+              {loading && (
+                <CircularProgress size={20} aria-label="Loading users" />
+              )}
               <Button
                 variant="contained"
                 startIcon={<IconPlus size={16} />}
@@ -500,17 +526,65 @@ export function AuthenticationPage({ projectId }: { projectId: string }) {
               <Switch
                 checked={allowSignups}
                 disabled={settingsProjectId !== projectId || settingsSaving}
-                onChange={(_, checked) => void saveSignupSetting(checked)}
+                onChange={(_, checked) =>
+                  void saveAuthSettings(
+                    {
+                      allowSignups: checked,
+                      requireEmailVerification,
+                    },
+                    {
+                      allowSignups,
+                      requireEmailVerification,
+                    },
+                  )
+                }
                 slotProps={{ input: { "aria-label": "Allow public signups" } }}
               />
             </Stack>
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: "center", justifyContent: "space-between" }}
+            >
+              <Box>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                  Require email verification
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                  Unverified users cannot sign in or refresh sessions. New
+                  signups receive a verification email.
+                </Typography>
+              </Box>
+              <Switch
+                checked={requireEmailVerification}
+                disabled={settingsProjectId !== projectId || settingsSaving}
+                onChange={(_, checked) =>
+                  void saveAuthSettings(
+                    {
+                      allowSignups,
+                      requireEmailVerification: checked,
+                    },
+                    {
+                      allowSignups,
+                      requireEmailVerification,
+                    },
+                  )
+                }
+                slotProps={{
+                  input: { "aria-label": "Require email verification" },
+                }}
+              />
+            </Stack>
             {(settingsProjectId !== projectId || settingsSaving) && (
-              <CircularProgress size={18} aria-label="Loading or saving settings" />
+              <CircularProgress
+                size={18}
+                aria-label="Loading or saving settings"
+              />
             )}
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
               User role is fixed to authenticated. Configure access through
-              database RLS policies. Email verification, password recovery, and
-              external providers are not available yet.
+              database RLS policies. Email verification and password recovery
+              are available; external providers are not available yet.
             </Typography>
             <Button
               component={Link}

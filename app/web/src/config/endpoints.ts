@@ -36,6 +36,12 @@ export const API_ENDPOINTS = {
     REVOKE_SESSION: (id: string) => `/auth/revoke-session/${enc(id)}`,
     REVOKE_OTHER_SESSIONS: "/auth/revoke-other-sessions",
   },
+  PROJECT_USER_AUTH: {
+    VERIFY_EMAIL: (projectId: string) =>
+      `/client/${enc(projectId)}/auth-recovery/verify-email`,
+    RESET_PASSWORD: (projectId: string) =>
+      `/client/${enc(projectId)}/auth-recovery/reset-password`,
+  },
 
   // ── Projects ──────────────────────────────────────────────────────────────
   PROJECT: {

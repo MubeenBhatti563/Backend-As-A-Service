@@ -18,7 +18,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const isProtectedRoute = pathname.startsWith("/dashboard");
-  const isAuthRoute = pathname.startsWith("/auth");
+  const isProjectUserAuthRoute =
+    pathname === "/auth/project-verify-email" ||
+    pathname === "/auth/project-reset-password";
+  const isAuthRoute = pathname.startsWith("/auth") && !isProjectUserAuthRoute;
 
   // 1. Protected route accessed without any session cookie: redirect to login
   if (isProtectedRoute && !sessionCookie) {

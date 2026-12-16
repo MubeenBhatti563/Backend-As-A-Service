@@ -144,8 +144,8 @@ export class ProjectUserAdminService {
         (tx) =>
           tx.$queryRawUnsafe<TenantAuthUser[]>(
             `INSERT INTO ${schema}."users"
-               (email, password_hash, role, metadata)
-             VALUES ($1, $2, 'authenticated', '{}'::jsonb)
+               (email, password_hash, role, metadata, is_verified)
+             VALUES ($1, $2, 'authenticated', '{}'::jsonb, TRUE)
              RETURNING id::text AS id, email, role, metadata, is_verified,
                        is_disabled, created_at, last_sign_in_at`,
             email,
@@ -205,6 +205,16 @@ export class ProjectUserAdminService {
       throw new NotFoundException('Project user not found');
     }
 
+    if (input.emailVerified === true) {
+      await this.prisma.projectUserAuthToken.deleteMany({
+        where: {
+          projectId,
+          userId,
+          type: 'EMAIL_VERIFICATION',
+          consumedAt: null,
+        },
+      });
+    }
     if (input.disabled === true) {
       await this.revokeAllUserSessions(projectId, userId);
     }
@@ -234,6 +244,9 @@ export class ProjectUserAdminService {
     if (!users[0]) {
       throw new NotFoundException('Project user not found');
     }
+    await this.prisma.projectUserAuthToken.deleteMany({
+      where: { projectId, userId },
+    });
     await this.revokeAllUserSessions(projectId, userId);
     await this.recordEvent(projectId, userId, 'user.deleted');
     return { deleted: true, id: userId };
@@ -266,6 +279,14 @@ export class ProjectUserAdminService {
     if (!users[0]) {
       throw new NotFoundException('Project user not found');
     }
+    await this.prisma.projectUserAuthToken.deleteMany({
+      where: {
+        projectId,
+        userId,
+        type: 'PASSWORD_RESET',
+        consumedAt: null,
+      },
+    });
     await this.revokeAllUserSessions(projectId, userId);
     await this.recordEvent(projectId, userId, 'user.password_reset');
     return { updated: true, id: userId };
@@ -357,10 +378,15 @@ export class ProjectUserAdminService {
     await this.getOwnedProject(projectId, ownerId);
     const settings = await this.prisma.projectAuthSettings.findUnique({
       where: { projectId },
-      select: { allowSignups: true, updatedAt: true },
+      select: {
+        allowSignups: true,
+        requireEmailVerification: true,
+        updatedAt: true,
+      },
     });
     return {
       allowSignups: settings?.allowSignups ?? true,
+      requireEmailVerification: settings?.requireEmailVerification ?? true,
       updatedAt: settings?.updatedAt.toISOString() ?? null,
       userRole: 'authenticated',
     };
@@ -374,15 +400,36 @@ export class ProjectUserAdminService {
     await this.getOwnedProject(projectId, ownerId);
     const settings = await this.prisma.projectAuthSettings.upsert({
       where: { projectId },
-      create: { projectId, allowSignups: input.allowSignups },
-      update: { allowSignups: input.allowSignups },
-      select: { allowSignups: true, updatedAt: true },
+      create: {
+        projectId,
+        allowSignups: input.allowSignups ?? true,
+        requireEmailVerification: input.requireEmailVerification ?? true,
+      },
+      update: {
+        ...(input.allowSignups !== undefined
+          ? { allowSignups: input.allowSignups }
+          : {}),
+        ...(input.requireEmailVerification !== undefined
+          ? { requireEmailVerification: input.requireEmailVerification }
+          : {}),
+      },
+      select: {
+        allowSignups: true,
+        requireEmailVerification: true,
+        updatedAt: true,
+      },
     });
     await this.recordEvent(projectId, null, 'settings.updated', {
-      allowSignups: settings.allowSignups,
+      ...(input.allowSignups !== undefined
+        ? { allowSignups: settings.allowSignups }
+        : {}),
+      ...(input.requireEmailVerification !== undefined
+        ? { requireEmailVerification: settings.requireEmailVerification }
+        : {}),
     });
     return {
       allowSignups: settings.allowSignups,
+      requireEmailVerification: settings.requireEmailVerification,
       updatedAt: settings.updatedAt.toISOString(),
       userRole: 'authenticated',
     };

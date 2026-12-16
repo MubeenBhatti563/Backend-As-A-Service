@@ -26,10 +26,7 @@ export async function fetchProjectAuthUsers(
   return response.data;
 }
 
-export async function fetchProjectAuthUser(
-  projectId: string,
-  userId: string,
-) {
+export async function fetchProjectAuthUser(projectId: string, userId: string) {
   const response = (await apiClient.get(
     API_ENDPOINTS.PROJECT.AUTH_USER(projectId, userId),
   )) as unknown as ApiResponse<AuthUser>;
@@ -87,7 +84,7 @@ export async function fetchProjectAuthSettings(projectId: string) {
 
 export async function updateProjectAuthSettings(
   projectId: string,
-  input: { allowSignups: boolean },
+  input: { allowSignups: boolean; requireEmailVerification: boolean },
 ) {
   const response = (await apiClient.patch(
     API_ENDPOINTS.PROJECT.AUTH_SETTINGS(projectId),

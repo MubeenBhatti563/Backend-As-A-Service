@@ -43,14 +43,16 @@ export class EmailProcessor extends WorkerHost {
 
     switch (job.name) {
       case EMAIL_JOBS.VERIFICATION: {
-        const { email, token } = job.data as SendVerificationEmailPayload;
-        await this.handleVerificationEmail(email, token);
+        const { email, token, projectId } =
+          job.data as SendVerificationEmailPayload;
+        await this.handleVerificationEmail(email, token, projectId);
         break;
       }
 
       case EMAIL_JOBS.PASSWORD_RESET: {
-        const { email, token } = job.data as SendPasswordResetEmailPayload;
-        await this.handlePasswordResetEmail(email, token);
+        const { email, token, projectId } =
+          job.data as SendPasswordResetEmailPayload;
+        await this.handlePasswordResetEmail(email, token, projectId);
         break;
       }
 
@@ -69,10 +71,16 @@ export class EmailProcessor extends WorkerHost {
   private async handleVerificationEmail(
     email: string,
     token: string,
+    projectId?: string,
   ): Promise<void> {
     const appUrl = this.getFrontendUrl();
-    const verifyLink = `${appUrl}/auth/verify-email?token=${token}`;
-    const { subject, html, text } = getVerificationEmailTemplate(verifyLink);
+    const verifyLink = projectId
+      ? `${appUrl}/auth/project-verify-email?projectId=${encodeURIComponent(projectId)}&token=${encodeURIComponent(token)}`
+      : `${appUrl}/auth/verify-email?token=${encodeURIComponent(token)}`;
+    const { subject, html, text } = getVerificationEmailTemplate(
+      verifyLink,
+      Boolean(projectId),
+    );
 
     await this.sendEmail(email, subject, html, text);
   }
@@ -80,10 +88,16 @@ export class EmailProcessor extends WorkerHost {
   private async handlePasswordResetEmail(
     email: string,
     token: string,
+    projectId?: string,
   ): Promise<void> {
     const appUrl = this.getFrontendUrl();
-    const resetLink = `${appUrl}/auth/reset-password?token=${token}`;
-    const { subject, html, text } = getPasswordResetEmailTemplate(resetLink);
+    const resetLink = projectId
+      ? `${appUrl}/auth/project-reset-password?projectId=${encodeURIComponent(projectId)}&token=${encodeURIComponent(token)}`
+      : `${appUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+    const { subject, html, text } = getPasswordResetEmailTemplate(
+      resetLink,
+      Boolean(projectId),
+    );
 
     await this.sendEmail(email, subject, html, text);
   }

@@ -16,6 +16,7 @@ import { ApiKeyGuard } from '../project/guards/api-key.guard';
 import type { ApiKeyContext } from '../project/api-key-context';
 import {
   ProjectUserLogoutDto,
+  ProjectUserEmailDto,
   ProjectUserRefreshDto,
   ProjectUserSigninDto,
   ProjectUserSignupDto,
@@ -60,6 +61,26 @@ export class ProjectUserAuthController {
   @HttpCode(HttpStatus.OK)
   logout(@Req() request: FastifyRequest, @Body() dto: ProjectUserLogoutDto) {
     return this.auth.logout(getContext(request), dto.refreshToken);
+  }
+
+  @Post('resend-verification')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  resendVerification(
+    @Req() request: FastifyRequest,
+    @Body() dto: ProjectUserEmailDto,
+  ) {
+    return this.auth.resendVerification(getContext(request), dto.email);
+  }
+
+  @Post('forgot-password')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  requestPasswordReset(
+    @Req() request: FastifyRequest,
+    @Body() dto: ProjectUserEmailDto,
+  ) {
+    return this.auth.requestPasswordReset(getContext(request), dto.email);
   }
 
   @Get('user')

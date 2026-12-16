@@ -4,6 +4,8 @@ import { Reflector } from '@nestjs/core';
 import { SessionAuthGuard } from '../auth/guards/session.guard';
 import { ApiKeyGuard } from '../project/guards/api-key.guard';
 import { ProjectUserAuthController } from './project-user-auth.controller';
+import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
+import { ProjectUserRecoveryController } from './project-user-recovery.controller';
 
 describe('ProjectUserAuthController authentication', () => {
   it('bypasses dashboard sessions while requiring a project API key', () => {
@@ -22,5 +24,14 @@ describe('ProjectUserAuthController authentication', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, ProjectUserAuthController),
     ).toContain(ApiKeyGuard);
+  });
+
+  it('exposes token-only verification and reset routes without an API-key guard', () => {
+    expect(
+      Reflect.getMetadata(IS_PUBLIC_KEY, ProjectUserRecoveryController),
+    ).toBe(true);
+    expect(
+      Reflect.getMetadata(GUARDS_METADATA, ProjectUserRecoveryController),
+    ).toBeUndefined();
   });
 });

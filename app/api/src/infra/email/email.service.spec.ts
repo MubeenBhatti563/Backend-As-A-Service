@@ -49,6 +49,20 @@ describe('EmailService', () => {
       });
     });
 
+    it('includes a project ID for tenant-user verification links', async () => {
+      await service.sendVerificationLink(
+        'user@example.com',
+        'verification_token',
+        'project-123',
+      );
+
+      expect(queueMock.add).toHaveBeenCalledWith(EMAIL_JOBS.VERIFICATION, {
+        email: 'user@example.com',
+        token: 'verification_token',
+        projectId: 'project-123',
+      });
+    });
+
     it('should throw and log error if queue.add fails', async () => {
       const email = 'user@example.com';
       const token = 'verification_token_abc';
@@ -75,6 +89,20 @@ describe('EmailService', () => {
       });
     });
 
+    it('includes a project ID for tenant-user password reset links', async () => {
+      await service.sendPasswordResetLink(
+        'user@example.com',
+        'reset_token',
+        'project-123',
+      );
+
+      expect(queueMock.add).toHaveBeenCalledWith(EMAIL_JOBS.PASSWORD_RESET, {
+        email: 'user@example.com',
+        token: 'reset_token',
+        projectId: 'project-123',
+      });
+    });
+
     it('should throw and log error if queue.add fails', async () => {
       const email = 'user@example.com';
       const token = 'password_reset_token_xyz';
@@ -91,10 +119,9 @@ describe('EmailService', () => {
     it('queues a deletion confirmation email', async () => {
       await service.sendAccountDeletedNotice('user@example.com');
 
-      expect(queueMock.add).toHaveBeenCalledWith(
-        EMAIL_JOBS.ACCOUNT_DELETED,
-        { email: 'user@example.com' },
-      );
+      expect(queueMock.add).toHaveBeenCalledWith(EMAIL_JOBS.ACCOUNT_DELETED, {
+        email: 'user@example.com',
+      });
     });
 
     it('rejects when the queue cannot accept the email job', async () => {

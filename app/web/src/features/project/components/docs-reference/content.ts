@@ -18,9 +18,25 @@ function section(
     title,
     description,
     panes: {
-      typescript: [{ id: `${id}-ts`, header: "TypeScript", lang: "ts", code: snippets.typescript }],
-      javascript: [{ id: `${id}-js`, header: "JavaScript", lang: "js", code: snippets.javascript }],
-      curl: [{ id: `${id}-curl`, header: "cURL", lang: "sh", code: snippets.curl }],
+      typescript: [
+        {
+          id: `${id}-ts`,
+          header: "TypeScript",
+          lang: "ts",
+          code: snippets.typescript,
+        },
+      ],
+      javascript: [
+        {
+          id: `${id}-js`,
+          header: "JavaScript",
+          lang: "js",
+          code: snippets.javascript,
+        },
+      ],
+      curl: [
+        { id: `${id}-curl`, header: "cURL", lang: "sh", code: snippets.curl },
+      ],
     },
   };
 }
@@ -55,7 +71,11 @@ export function createProjectDocs(
     null,
     2,
   );
-  const insertBody = JSON.stringify({ "<writable-column>": "<value>" }, null, 2);
+  const insertBody = JSON.stringify(
+    { "<writable-column>": "<value>" },
+    null,
+    2,
+  );
 
   const sections: DocSectionData[] = [
     section(
@@ -105,40 +125,40 @@ export function createProjectDocs(
     section(
       "project-auth",
       "3. Sign in your app users",
-      "Create project users with email and password. Signup and signin require the project anon API key. Access tokens last 15 minutes; refresh tokens last 30 days and rotate on each refresh. Email verification and password recovery are not available yet.",
+      "Create project users with email and password using the project anon API key. Email verification is required by default; pending signups return confirmationRequired without tokens. Verified users can sign in. Access tokens last 15 minutes; refresh tokens last 30 days and rotate on each refresh. Use POST /resend-verification and POST /forgot-password with { email } to send recovery messages; both return the same generic response whether or not an account exists. Password reset links expire after 15 minutes and revoke existing refresh sessions.",
       {
         typescript: lines(
           `const authUrl = "${api}/client/${projectId}/auth";`,
           'const headers = { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" };',
-          'const signedIn = await fetch(`${authUrl}/signin`, {',
+          "const signedIn = await fetch(`${authUrl}/signin`, {",
           '  method: "POST",',
           "  headers,",
-          '  body: JSON.stringify({ email, password }),',
+          "  body: JSON.stringify({ email, password }),",
           "}).then((response) => response.json());",
           `const rows = await fetch("${endpoint}?limit=20", {`,
           '  headers: { "x-api-key": "<pk_live_...>", Authorization: `Bearer ${signedIn.data.accessToken}` },',
           "}).then((response) => response.json());",
-          'const refreshed = await fetch(`${authUrl}/refresh`, {',
+          "const refreshed = await fetch(`${authUrl}/refresh`, {",
           '  method: "POST",',
           "  headers,",
-          '  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),',
+          "  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),",
           "}).then((response) => response.json());",
         ),
         javascript: lines(
           `const authUrl = "${api}/client/${projectId}/auth";`,
           'const headers = { "x-api-key": "<pk_live_...>", "Content-Type": "application/json" };',
-          'const signedIn = await fetch(`${authUrl}/signin`, {',
+          "const signedIn = await fetch(`${authUrl}/signin`, {",
           '  method: "POST",',
           "  headers,",
-          '  body: JSON.stringify({ email, password }),',
+          "  body: JSON.stringify({ email, password }),",
           "}).then((response) => response.json());",
           `const rows = await fetch("${endpoint}?limit=20", {`,
           '  headers: { "x-api-key": "<pk_live_...>", Authorization: `Bearer ${signedIn.data.accessToken}` },',
           "}).then((response) => response.json());",
-          'const refreshed = await fetch(`${authUrl}/refresh`, {',
+          "const refreshed = await fetch(`${authUrl}/refresh`, {",
           '  method: "POST",',
           "  headers,",
-          '  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),',
+          "  body: JSON.stringify({ refreshToken: signedIn.data.refreshToken }),",
           "}).then((response) => response.json());",
         ),
         curl: lines(
@@ -238,9 +258,9 @@ export function createProjectDocs(
       "Anon keys without a user JWT use the anon role. Valid project-user JWTs use the authenticated role and set auth.uid() to that user's ID. Policies still control all table access. Service keys bypass RLS and must remain server-side.",
       {
         typescript:
-          'if (!response.ok) throw new Error(`Request failed: ${response.status}`);',
+          "if (!response.ok) throw new Error(`Request failed: ${response.status}`);",
         javascript:
-          'if (!response.ok) throw new Error(`Request failed: ${response.status}`);',
+          "if (!response.ok) throw new Error(`Request failed: ${response.status}`);",
         curl: `curl -i '${endpoint}' -H 'x-api-key: ${key}'`,
       },
     ),
