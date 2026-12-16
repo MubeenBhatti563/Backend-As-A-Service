@@ -8,6 +8,8 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { hashToken } from '@baas/crypto-utils';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { withTenantOwnerContext } from '../../../common/utils/tenant-owner-context.util';
+import { quoteSqlIdentifier } from '../../../common/utils/tenant-database-role.util';
 import type { ApiKeyContext } from '../api-key-context';
 import { ProjectUserTokenService } from '../../project-auth/project-user-token.service';
 
@@ -96,6 +98,21 @@ export class ApiKeyGuard implements CanActivate {
         match[1],
         key.project.id,
       );
+      const users = await withTenantOwnerContext(
+        this.prisma,
+        key.project.schemaName,
+        (tx) =>
+          tx.$queryRawUnsafe<Array<{ id: string }>>(
+            `SELECT id::text AS id
+             FROM ${quoteSqlIdentifier(key.project.schemaName)}."users"
+             WHERE id = $1::uuid AND is_disabled = FALSE
+             LIMIT 1`,
+            claims.sub,
+          ),
+      );
+      if (!users[0]) {
+        throw new UnauthorizedException('Project user is unavailable');
+      }
       userId = claims.sub;
       role = 'authenticated';
     }

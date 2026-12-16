@@ -202,6 +202,7 @@ export class DBProcessor extends WorkerHost {
         "password_hash"     VARCHAR(255),
         "role"              VARCHAR(50)   NOT NULL DEFAULT 'authenticated',
         "is_verified"       BOOLEAN       NOT NULL DEFAULT FALSE,
+        "is_disabled"       BOOLEAN       NOT NULL DEFAULT FALSE,
         "metadata"          JSONB         NOT NULL DEFAULT '{}',
         "last_sign_in_at"   TIMESTAMPTZ,
         "created_at"        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),

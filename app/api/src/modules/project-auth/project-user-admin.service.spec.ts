@@ -12,6 +12,15 @@ describe('ProjectUserAdminService', () => {
   };
   const prisma = {
     project: { findFirst: jest.fn() },
+    projectUserRefreshToken: {
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    projectUserAuthEvent: { create: jest.fn() },
+    projectAuthSettings: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+    },
     $transaction: jest.fn(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
         callback(transaction),
@@ -27,6 +36,9 @@ describe('ProjectUserAdminService', () => {
       status: 'ACTIVE',
     });
     transaction.$executeRawUnsafe.mockResolvedValue(1);
+    prisma.projectUserRefreshToken.findMany.mockResolvedValue([]);
+    prisma.projectUserRefreshToken.updateMany.mockResolvedValue({ count: 1 });
+    prisma.projectUserAuthEvent.create.mockResolvedValue({ id: 'event-1' });
     transaction.$queryRawUnsafe
       .mockResolvedValueOnce([{ rolname: 'role_proj_0123456789' }])
       .mockResolvedValueOnce([{ total: '1', verified: '1' }])
@@ -37,6 +49,7 @@ describe('ProjectUserAdminService', () => {
           role: 'authenticated',
           metadata: { full_name: 'Project User' },
           is_verified: true,
+          is_disabled: false,
           created_at: new Date('2026-01-01T00:00:00.000Z'),
           last_sign_in_at: new Date('2026-01-02T00:00:00.000Z'),
         },
@@ -72,6 +85,7 @@ describe('ProjectUserAdminService', () => {
           id: userId,
           email: 'person@example.com',
           emailVerified: true,
+          disabled: false,
           lastSignInAt: '2026-01-02T00:00:00.000Z',
         },
       ],
@@ -105,5 +119,124 @@ describe('ProjectUserAdminService', () => {
       }),
     ).rejects.toThrow('Project database is not active');
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('creates a project user with an Argon2id password hash', async () => {
+    transaction.$queryRawUnsafe
+      .mockReset()
+      .mockResolvedValueOnce([{ rolname: 'role_proj_0123456789' }])
+      .mockResolvedValueOnce([
+        {
+          id: userId,
+          email: 'new@example.com',
+          role: 'authenticated',
+          metadata: {},
+          is_verified: false,
+          is_disabled: false,
+          created_at: new Date('2026-02-01T00:00:00.000Z'),
+          last_sign_in_at: null,
+        },
+      ]);
+
+    const user = await service.createUser(projectId, ownerId, {
+      email: ' New@Example.com ',
+      password: 'a sufficiently long password',
+    });
+
+    expect(transaction.$queryRawUnsafe).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("VALUES ($1, $2, 'authenticated'"),
+      'new@example.com',
+      expect.stringMatching(/^\$argon2id\$/),
+    );
+    expect(user).toMatchObject({
+      email: 'new@example.com',
+      role: 'authenticated',
+      disabled: false,
+    });
+    expect(prisma.projectUserAuthEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        projectId,
+        userId,
+        eventType: 'user.created',
+      }),
+    });
+  });
+
+  it('revokes sessions when disabling a user and records the change', async () => {
+    transaction.$queryRawUnsafe
+      .mockReset()
+      .mockResolvedValueOnce([{ rolname: 'role_proj_0123456789' }])
+      .mockResolvedValueOnce([
+        {
+          id: userId,
+          email: 'person@example.com',
+          role: 'authenticated',
+          metadata: {},
+          is_verified: false,
+          is_disabled: true,
+          created_at: new Date('2026-01-01T00:00:00.000Z'),
+          last_sign_in_at: null,
+        },
+      ]);
+
+    const user = await service.updateUser(projectId, ownerId, userId, {
+      disabled: true,
+    });
+
+    expect(user.disabled).toBe(true);
+    expect(prisma.projectUserRefreshToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId, userId }),
+        data: { revokedAt: expect.any(Date) },
+      }),
+    );
+    expect(prisma.projectUserAuthEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        eventType: 'user.updated',
+        metadata: { disabled: true },
+      }),
+    });
+  });
+
+  it('returns project auth settings with signup enabled by default', async () => {
+    prisma.projectAuthSettings.findUnique.mockResolvedValue(null);
+
+    await expect(service.getSettings(projectId, ownerId)).resolves.toEqual({
+      allowSignups: true,
+      updatedAt: null,
+      userRole: 'authenticated',
+    });
+  });
+
+  it('revokes a specific refresh session for the selected user', async () => {
+    transaction.$queryRawUnsafe
+      .mockReset()
+      .mockResolvedValueOnce([{ rolname: 'role_proj_0123456789' }])
+      .mockResolvedValueOnce([
+        {
+          id: userId,
+          email: 'person@example.com',
+          role: 'authenticated',
+          metadata: {},
+          is_verified: true,
+          is_disabled: false,
+          created_at: new Date('2026-01-01T00:00:00.000Z'),
+          last_sign_in_at: null,
+        },
+      ]);
+
+    await expect(
+      service.revokeSession(projectId, ownerId, userId, 'session-1'),
+    ).resolves.toEqual({ revoked: true, id: 'session-1' });
+    expect(prisma.projectUserRefreshToken.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'session-1',
+        projectId,
+        userId,
+        revokedAt: null,
+      },
+      data: { revokedAt: expect.any(Date) },
+    });
   });
 });

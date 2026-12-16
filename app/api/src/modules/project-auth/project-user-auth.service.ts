@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ interface TenantUser {
   role: string;
   metadata: Record<string, unknown>;
   is_verified: boolean;
+  is_disabled: boolean;
   created_at: Date;
   password_hash?: string | null;
 }
@@ -32,6 +34,7 @@ function publicUser(user: TenantUser) {
     role: 'authenticated' as const,
     metadata: user.metadata ?? {},
     emailVerified: Boolean(user.is_verified),
+    disabled: Boolean(user.is_disabled),
     createdAt: new Date(user.created_at).toISOString(),
   };
 }
@@ -59,6 +62,13 @@ export class ProjectUserAuthService {
     input: { email: string; password: string },
   ) {
     this.assertAnonKey(context);
+    const settings = await this.prisma.projectAuthSettings.findUnique({
+      where: { projectId: context.projectId },
+      select: { allowSignups: true },
+    });
+    if (settings?.allowSignups === false) {
+      throw new ForbiddenException('Project signups are disabled');
+    }
     const schema = quoteSqlIdentifier(context.schemaName);
     const email = input.email.trim().toLowerCase();
     const passwordHash = await argon2.hash(input.password, {
@@ -75,7 +85,8 @@ export class ProjectUserAuthService {
             `INSERT INTO ${schema}."users"
              ("email", "password_hash", "role", "metadata")
            VALUES ($1, $2, 'authenticated', '{}'::jsonb)
-           RETURNING id::text AS id, email, role, metadata, is_verified, created_at`,
+           RETURNING id::text AS id, email, role, metadata, is_verified,
+                     is_disabled, created_at`,
             email,
             passwordHash,
           );
@@ -90,6 +101,7 @@ export class ProjectUserAuthService {
         refresh.raw,
       );
       await this.persistRefreshToken(context, user.id, refresh);
+      await this.recordAuthEvent(context.projectId, user.id, 'user.signed_up');
       return response;
     } catch (error) {
       if (postgresCode(error) === '23505') {
@@ -112,7 +124,7 @@ export class ProjectUserAuthService {
       context.schemaName,
       async (tx) =>
         tx.$queryRawUnsafe<TenantUser[]>(
-          `SELECT id::text AS id, email, role, metadata, is_verified, created_at,
+          `SELECT id::text AS id, email, role, metadata, is_verified, is_disabled, created_at,
                 password_hash
          FROM ${schema}."users"
          WHERE lower(email) = $1
@@ -125,7 +137,7 @@ export class ProjectUserAuthService {
       input.password,
       user?.password_hash ?? DUMMY_PASSWORD_HASH,
     );
-    if (!user || !user.password_hash || !valid) {
+    if (!user || user.is_disabled || !user.password_hash || !valid) {
       throw new UnauthorizedException('Email or password is incorrect');
     }
 
@@ -144,6 +156,7 @@ export class ProjectUserAuthService {
     );
     const response = await this.createTokenResponse(context, user, refresh.raw);
     await this.persistRefreshToken(context, user.id, refresh);
+    await this.recordAuthEvent(context.projectId, user.id, 'user.signed_in');
     return response;
   }
 
@@ -171,14 +184,15 @@ export class ProjectUserAuthService {
       context.schemaName,
       (tx) =>
         tx.$queryRawUnsafe<TenantUser[]>(
-          `SELECT id::text AS id, email, role, metadata, is_verified, created_at
+          `SELECT id::text AS id, email, role, metadata, is_verified,
+                  is_disabled, created_at
          FROM ${schema}."users"
          WHERE id = $1::uuid
          LIMIT 1`,
           old.userId,
         ),
     );
-    if (!users[0]) {
+    if (!users[0] || users[0].is_disabled) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
@@ -210,12 +224,25 @@ export class ProjectUserAuthService {
       });
     });
 
+    await this.recordAuthEvent(
+      context.projectId,
+      old.userId,
+      'session.refreshed',
+    );
     return response;
   }
 
   async logout(context: ApiKeyContext, rawRefreshToken: string) {
     this.assertAnonKey(context);
-    await this.prisma.projectUserRefreshToken.updateMany({
+    const token = await this.prisma.projectUserRefreshToken.findFirst({
+      where: {
+        projectId: context.projectId,
+        tokenHash: hashToken(rawRefreshToken),
+        revokedAt: null,
+      },
+      select: { userId: true },
+    });
+    const result = await this.prisma.projectUserRefreshToken.updateMany({
       where: {
         projectId: context.projectId,
         tokenHash: hashToken(rawRefreshToken),
@@ -223,6 +250,13 @@ export class ProjectUserAuthService {
       },
       data: { revokedAt: new Date() },
     });
+    if (result.count > 0) {
+      await this.recordAuthEvent(
+        context.projectId,
+        token?.userId ?? null,
+        'session.signed_out',
+      );
+    }
     return { loggedOut: true };
   }
 
@@ -238,7 +272,8 @@ export class ProjectUserAuthService {
       context.schemaName,
       (tx) =>
         tx.$queryRawUnsafe<TenantUser[]>(
-          `SELECT id::text AS id, email, role, metadata, is_verified, created_at
+          `SELECT id::text AS id, email, role, metadata, is_verified,
+                  is_disabled, created_at
          FROM ${schema}."users"
          WHERE id = $1::uuid
          LIMIT 1`,
@@ -280,6 +315,16 @@ export class ProjectUserAuthService {
         tokenHash: token.tokenHash,
         expiresAt: token.expiresAt,
       },
+    });
+  }
+
+  private recordAuthEvent(
+    projectId: string,
+    userId: string | null,
+    eventType: string,
+  ) {
+    return this.prisma.projectUserAuthEvent.create({
+      data: { projectId, userId, eventType },
     });
   }
 

@@ -41,6 +41,8 @@ describe('ProjectUserAuthService', () => {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
+    projectAuthSettings: { findUnique: jest.fn() },
+    projectUserAuthEvent: { create: jest.fn() },
   };
   const tokenService = {
     issueAccessToken: jest.fn().mockResolvedValue('signed-access-token'),
@@ -80,6 +82,8 @@ describe('ProjectUserAuthService', () => {
     prisma.projectUserRefreshToken.create.mockResolvedValue({
       id: 'refresh-1',
     });
+    prisma.projectAuthSettings.findUnique.mockResolvedValue(null);
+    prisma.projectUserAuthEvent.create.mockResolvedValue({ id: 'event-1' });
     prisma.projectUserRefreshToken.findFirst.mockResolvedValue({
       id: 'refresh-old',
       projectId,
@@ -121,6 +125,7 @@ describe('ProjectUserAuthService', () => {
         email: 'person@example.com',
         role: 'authenticated',
         emailVerified: false,
+        disabled: false,
       },
     });
     expect(response.user).not.toHaveProperty('password_hash');
@@ -225,6 +230,20 @@ describe('ProjectUserAuthService', () => {
         },
       ),
     ).rejects.toThrow('Project user authentication requires an anon API key');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects new signups when the project owner disabled public signup', async () => {
+    prisma.projectAuthSettings.findUnique.mockResolvedValue({
+      allowSignups: false,
+    });
+
+    await expect(
+      service.signup(context, {
+        email: 'person@example.com',
+        password: 'correct horse battery staple',
+      }),
+    ).rejects.toThrow('Project signups are disabled');
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

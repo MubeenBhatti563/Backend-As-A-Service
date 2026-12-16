@@ -15,6 +15,11 @@ describe('ApiKeyGuard', () => {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
     },
+    $transaction: jest.fn(),
+  };
+  const tenantTransaction = {
+    $executeRawUnsafe: jest.fn().mockResolvedValue(1),
+    $queryRawUnsafe: jest.fn(),
   };
   const projectUserTokens = {
     verifyAccessToken: jest.fn(),
@@ -58,6 +63,16 @@ describe('ApiKeyGuard', () => {
     jest.clearAllMocks();
     prisma.apiKey.findUnique.mockResolvedValue(validKeyRecord());
     prisma.apiKey.updateMany.mockResolvedValue({ count: 1 });
+    prisma.$transaction.mockImplementation(
+      async (callback: (tx: typeof tenantTransaction) => Promise<unknown>) =>
+        callback(tenantTransaction),
+    );
+    tenantTransaction.$queryRawUnsafe.mockImplementation((sql: string) => {
+      if (sql.includes('owner_role.rolname')) {
+        return Promise.resolve([{ rolname: 'role_proj_0123456789' }]);
+      }
+      return Promise.resolve([{ id: 'c0a80101-0000-4000-8000-000000000001' }]);
+    });
     projectUserTokens.verifyAccessToken.mockResolvedValue({
       sub: 'c0a80101-0000-4000-8000-000000000001',
       role: 'authenticated',
@@ -132,6 +147,28 @@ describe('ApiKeyGuard', () => {
       apiKeyRole: 'anon',
       userId,
     });
+    expect(tenantTransaction.$queryRawUnsafe).toHaveBeenLastCalledWith(
+      expect.stringContaining('is_disabled = FALSE'),
+      userId,
+    );
+  });
+
+  it('rejects access tokens whose project user has been disabled', async () => {
+    tenantTransaction.$queryRawUnsafe.mockImplementation((sql: string) => {
+      if (sql.includes('owner_role.rolname')) {
+        return Promise.resolve([{ rolname: 'role_proj_0123456789' }]);
+      }
+      return Promise.resolve([]);
+    });
+    const { context } = createContext({
+      'x-api-key': rawKey,
+      authorization: 'Bearer signed-project-token',
+    });
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(prisma.apiKey.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects malformed or invalid bearer tokens instead of silently falling back to anon', async () => {
