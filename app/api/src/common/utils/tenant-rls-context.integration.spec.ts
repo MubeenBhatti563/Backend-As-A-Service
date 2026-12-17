@@ -5,6 +5,7 @@ import {
   tenantAnonRoleName,
   tenantServiceRoleName,
 } from './tenant-database-role.util';
+import { requirePostgresIntegrationDatabase } from './postgres-integration.util';
 import { withTenantRlsContext } from './tenant-rls-context.util';
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
@@ -14,32 +15,24 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
   () => {
     let prisma: PrismaService;
     let schemaName: string;
+    let otherSchemaName: string;
     let ownerRole: string;
+    let otherOwnerRole: string;
     let anonRole: string;
     let authenticatedRole: string;
     let serviceRole: string;
     let currentUser: string;
     const userId = 'c0a80101-0000-4000-8000-000000000001';
+    const otherUserId = 'c0a80101-0000-4000-8000-000000000002';
 
     beforeAll(async () => {
-      const connectionString = process.env.DATABASE_URL;
-      if (!connectionString) {
-        throw new Error(
-          'DATABASE_URL is required for PostgreSQL integration tests',
-        );
-      }
-      const databaseName = decodeURIComponent(
-        new URL(connectionString).pathname.slice(1),
-      );
-      if (!/(test|integration)/i.test(databaseName)) {
-        throw new Error(
-          'Use a dedicated test database whose name contains "test" or "integration"',
-        );
-      }
+      requirePostgresIntegrationDatabase();
 
       prisma = new PrismaService();
       schemaName = `it_${randomUUID().replaceAll('-', '')}`;
+      otherSchemaName = `it_${randomUUID().replaceAll('-', '')}`;
       ownerRole = `owner_${schemaName}`;
+      otherOwnerRole = `owner_${otherSchemaName}`;
       anonRole = tenantAnonRoleName(schemaName);
       authenticatedRole = tenantAuthenticatedRoleName(schemaName);
       serviceRole = tenantServiceRoleName(schemaName);
@@ -71,7 +64,16 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         `GRANT "${ownerRole}" TO "${currentUser.replaceAll('"', '""')}"`,
       );
       await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${otherOwnerRole}" NOLOGIN NOINHERIT`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT "${otherOwnerRole}" TO "${currentUser.replaceAll('"', '""')}"`,
+      );
+      await prisma.$executeRawUnsafe(
         `CREATE SCHEMA "${schemaName}" AUTHORIZATION "${ownerRole}"`,
+      );
+      await prisma.$executeRawUnsafe(
+        `CREATE SCHEMA "${otherSchemaName}" AUTHORIZATION "${otherOwnerRole}"`,
       );
       await prisma.$executeRawUnsafe(
         `GRANT USAGE ON SCHEMA auth TO "${ownerRole}", "${anonRole}", "${authenticatedRole}", "${serviceRole}"`,
@@ -91,10 +93,13 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         );
         await tx.$executeRawUnsafe(
           `INSERT INTO "${schemaName}"."items" (id, visibility)
-           VALUES (1, 'public'), (2, 'private')`,
+           VALUES (1, 'public'), (2, 'private'), (3, 'private')`,
         );
         await tx.$executeRawUnsafe(
           `UPDATE "${schemaName}"."items" SET user_id = '${userId}'::uuid WHERE id = 1`,
+        );
+        await tx.$executeRawUnsafe(
+          `UPDATE "${schemaName}"."items" SET user_id = '${otherUserId}'::uuid WHERE id = 3`,
         );
         await tx.$executeRawUnsafe(
           `ALTER TABLE "${schemaName}"."items" ENABLE ROW LEVEL SECURITY`,
@@ -116,6 +121,15 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
           `GRANT SELECT ON "${schemaName}"."items" TO "${anonRole}", "${authenticatedRole}", "${serviceRole}"`,
         );
       });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE "${otherOwnerRole}"`);
+        await tx.$executeRawUnsafe(
+          `CREATE TABLE "${otherSchemaName}"."items" (id integer PRIMARY KEY)`,
+        );
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "${otherSchemaName}"."items" (id) VALUES (99)`,
+        );
+      });
     });
 
     afterAll(async () => {
@@ -125,12 +139,25 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
           `DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`,
         );
       }
-      if (ownerRole && anonRole && authenticatedRole && serviceRole && currentUser) {
+      if (otherSchemaName) {
+        await prisma.$executeRawUnsafe(
+          `DROP SCHEMA IF EXISTS "${otherSchemaName}" CASCADE`,
+        );
+      }
+      if (
+        ownerRole &&
+        otherOwnerRole &&
+        anonRole &&
+        authenticatedRole &&
+        serviceRole &&
+        currentUser
+      ) {
         const roleRows = await prisma.$queryRawUnsafe<
           Array<{ rolname: string }>
         >(
-          'SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2, $3, $4)',
+          'SELECT rolname FROM pg_roles WHERE rolname IN ($1, $2, $3, $4, $5)',
           ownerRole,
+          otherOwnerRole,
           anonRole,
           authenticatedRole,
           serviceRole,
@@ -141,12 +168,20 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
             `REVOKE "${ownerRole}" FROM "${currentUser.replaceAll('"', '""')}"`,
           );
         }
+        if (existingRoles.has(otherOwnerRole)) {
+          await prisma.$executeRawUnsafe(
+            `REVOKE "${otherOwnerRole}" FROM "${currentUser.replaceAll('"', '""')}"`,
+          );
+        }
         if (existingRoles.has(ownerRole) && existingRoles.has(anonRole)) {
           await prisma.$executeRawUnsafe(
             `REVOKE "${anonRole}" FROM "${ownerRole}"`,
           );
         }
-        if (existingRoles.has(ownerRole) && existingRoles.has(authenticatedRole)) {
+        if (
+          existingRoles.has(ownerRole) &&
+          existingRoles.has(authenticatedRole)
+        ) {
           await prisma.$executeRawUnsafe(
             `REVOKE "${authenticatedRole}" FROM "${ownerRole}"`,
           );
@@ -166,6 +201,7 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
           authenticatedRole,
           serviceRole,
           ownerRole,
+          otherOwnerRole,
         ]) {
           if (!existingRoles.has(role)) continue;
           if (authSchema[0]?.exists) {
@@ -177,6 +213,27 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
         }
       }
       await prisma.$disconnect();
+    });
+
+    it('has the project-user auth migrations deployed', async () => {
+      const migrationObjects = await prisma.$queryRaw<
+        Array<{ tokenTable: string | null; emailVerificationColumn: boolean }>
+      >`
+        SELECT
+          to_regclass('public.project_user_auth_tokens')::text AS "tokenTable",
+          EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'project_auth_settings'
+              AND column_name = 'require_email_verification'
+          ) AS "emailVerificationColumn"
+      `;
+
+      expect(migrationObjects[0]).toEqual({
+        tokenTable: 'project_user_auth_tokens',
+        emailVerificationColumn: true,
+      });
     });
 
     it('applies anon policies and allows service bypass with scoped claims', async () => {
@@ -218,7 +275,7 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
             'SELECT id FROM items ORDER BY id',
           ),
       );
-      expect(serviceRows).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(serviceRows).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
 
       const authenticatedRows = await withTenantRlsContext(
         prisma,
@@ -231,6 +288,28 @@ const enabled = process.env.RUN_POSTGRES_INTEGRATION_TESTS === '1';
           ),
       );
       expect(authenticatedRows).toEqual([{ id: 1 }]);
+
+      const otherUserRows = await withTenantRlsContext(
+        prisma,
+        schemaName,
+        'authenticated',
+        otherUserId,
+        (tx) =>
+          tx.$queryRawUnsafe<Array<{ id: number }>>(
+            'SELECT id FROM items ORDER BY id',
+          ),
+      );
+      expect(otherUserRows).toEqual([{ id: 3 }]);
+    });
+
+    it('prevents a tenant database role from querying another tenant schema', async () => {
+      await expect(
+        withTenantRlsContext(prisma, schemaName, 'service', null, (tx) =>
+          tx.$queryRawUnsafe<Array<{ id: number }>>(
+            `SELECT id FROM "${otherSchemaName}".items`,
+          ),
+        ),
+      ).rejects.toThrow();
     });
   },
 );

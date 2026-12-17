@@ -70,6 +70,21 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/baas_db?schema=public
 
+      - name: Create PostgreSQL integration database
+        run: psql -h localhost -U postgres -d baas_db -c 'CREATE DATABASE baas_integration_test'
+        env:
+          PGPASSWORD: postgres
+
+      - name: Deploy migrations to integration database
+        run: pnpm --dir app/api exec prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/baas_integration_test?schema=public
+
+      - name: Test PostgreSQL tenant isolation and API-key permissions
+        run: pnpm --dir app/api test:integration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/baas_integration_test?schema=public
+
       - name: Test API (Unit Tests)
         run: pnpm test
 
