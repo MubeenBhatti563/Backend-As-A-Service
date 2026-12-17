@@ -16,7 +16,6 @@
     "@emotion/styled": "^11.14.1",
     "@hookform/resolvers": "^5.9.1",
     "@monaco-editor/react": "^4.7.0",
-    "@mui/icons-material": "^9.4.0",
     "@mui/material": "^9.4.0",
     "@mui/material-nextjs": "^9.4.0",
     "@tabler/icons-react": "^3.49.0",
