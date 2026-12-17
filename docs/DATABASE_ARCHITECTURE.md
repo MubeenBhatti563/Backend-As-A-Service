@@ -116,6 +116,9 @@ read these transaction-local claims.
   ORDER BY policyname
   ```
 - **Create Policy**: `POST /project/:id/database/tables/:tableName/policies`
+  - **Trust Boundary & Expression Validation**: Authenticated project owners are permitted to author boolean SQL predicates for their own `tenant_<id>` schema, but `validatePolicyExpression()` inspects `USING` and `WITH CHECK` expressions via `analyzeSqlStatement()` before executing `CREATE POLICY`:
+    - Rejects empty expressions, semicolons (`;`) outside string literals, and unbalanced parentheses so expressions cannot escape the `USING (...)` / `WITH CHECK (...)` clause.
+    - Blocks `RESTRICTED_SQL_PATTERNS` and `pg_sleep` even when obfuscated with SQL comments.
   - Syntax:
     ```sql
     CREATE POLICY <name> ON <schema>.<table>
