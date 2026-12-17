@@ -9,6 +9,10 @@ import { RedisService } from './infra/redis/redis.service';
 import { RedisSessionStore } from './infra/redis/redis-session.store';
 import { DEFAULT_SESSION_TTL_MS } from './modules/auth/constants/session.constants';
 import { registerBigIntSerialization } from './common/utils/bigint-serializer.util';
+import {
+  applyDefaultSecurityHeaders,
+  validateCsrfOrigin,
+} from './common/utils/http-security.util';
 import fastifyCookie from '@fastify/cookie';
 import fastifySession from '@fastify/session';
 import fastifyMultipart from '@fastify/multipart';
@@ -129,6 +133,25 @@ async function bootstrap() {
 
   // workers finish active jobs before exit
   app.enableShutdownHooks();
+
+  const fastifyInstance = app.getHttpAdapter().getInstance();
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  fastifyInstance.addHook('onRequest', async (req, reply) => {
+    const check = validateCsrfOrigin(req, allowedOrigins);
+    if (!check.allowed) {
+      reply.code(403).send({
+        statusCode: 403,
+        error: 'Forbidden',
+        message: check.reason,
+      });
+      return reply;
+    }
+  });
+
+  fastifyInstance.addHook('onSend', async (req, reply) => {
+    applyDefaultSecurityHeaders(req, reply, isProduction);
+  });
 
   await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }

@@ -602,6 +602,61 @@ describe('DatabaseService', () => {
     expect(dropRes).toEqual({ dropped: true, name: 'allow_insert_for_all' });
   });
 
+  it('rejects dangerous or malformed RLS policy expressions while allowing valid predicates', async () => {
+    prisma.project.findFirst.mockResolvedValue({
+      id: 'project-1',
+      ownerId: 'user-1',
+      schemaName: 'tenant_abc',
+    });
+
+    await expect(
+      service.createTablePolicy('project-1', 'user-1', 'posts', {
+        name: 'bad_semicolon',
+        command: 'SELECT',
+        roles: ['anon'],
+        using: 'true); DROP TABLE posts; --',
+      }),
+    ).rejects.toThrow(/semicolons|unbalanced/i);
+
+    await expect(
+      service.createTablePolicy('project-1', 'user-1', 'posts', {
+        name: 'bad_parens',
+        command: 'SELECT',
+        roles: ['anon'],
+        using: 'true) OR (1=1',
+      }),
+    ).rejects.toThrow(/unbalanced parentheses/i);
+
+    await expect(
+      service.createTablePolicy('project-1', 'user-1', 'posts', {
+        name: 'bad_sleep',
+        command: 'SELECT',
+        roles: ['anon'],
+        using: 'pg_sleep/*bypass*/(5) IS NULL',
+      }),
+    ).rejects.toThrow(/restricted SQL operation/i);
+
+    await expect(
+      service.createTablePolicy('project-1', 'user-1', 'posts', {
+        name: 'bad_dblink',
+        command: 'INSERT',
+        roles: ['authenticated'],
+        withCheck: "dblink_exec('conn', 'SELECT 1') IS NOT NULL",
+      }),
+    ).rejects.toThrow(/restricted SQL operation/i);
+
+    prisma.$executeRawUnsafe.mockResolvedValueOnce(0);
+    await expect(
+      service.createTablePolicy('project-1', 'user-1', 'posts', {
+        name: 'valid_owner_and_literal',
+        command: 'ALL',
+        roles: ['authenticated'],
+        using: "auth.uid() = user_id AND tag <> 'a;b'",
+        withCheck: 'auth.uid() = user_id',
+      }),
+    ).resolves.toEqual({ created: true, name: 'valid_owner_and_literal' });
+  });
+
   it('executes SELECT and DDL/DML queries safely within tenant schema context', async () => {
     prisma.project.findFirst.mockResolvedValue({
       id: 'project-1',

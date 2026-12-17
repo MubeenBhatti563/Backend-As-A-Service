@@ -237,6 +237,62 @@ function extractSqlCommandName(withoutComments: string): string {
   return match ? match[0].toUpperCase() : 'STATEMENT';
 }
 
+const POLICY_RESTRICTED_PATTERNS = [
+  ...RESTRICTED_SQL_PATTERNS,
+  /\bpg_sleep\b/i,
+];
+
+function validatePolicyExpression(
+  rawExpr: string,
+  clause: 'USING' | 'WITH CHECK',
+): string {
+  const expr = rawExpr.trim();
+  const { withoutComments, withoutCommentsOrStrings } =
+    analyzeSqlStatement(expr);
+
+  if (!withoutComments.trim()) {
+    throw new BadRequestException(
+      `Invalid ${clause} expression: expression cannot be empty`,
+    );
+  }
+
+  if (withoutCommentsOrStrings.includes(';')) {
+    throw new BadRequestException(
+      `Invalid ${clause} expression: semicolons are not permitted`,
+    );
+  }
+
+  // Ensure parentheses are balanced outside string literals/comments so the
+  // expression cannot break out of USING (...) or WITH CHECK (...).
+  let parenDepth = 0;
+  for (const ch of withoutCommentsOrStrings) {
+    if (ch === '(') parenDepth += 1;
+    else if (ch === ')') {
+      parenDepth -= 1;
+      if (parenDepth < 0) {
+        throw new BadRequestException(
+          `Invalid ${clause} expression: unbalanced parentheses`,
+        );
+      }
+    }
+  }
+  if (parenDepth !== 0) {
+    throw new BadRequestException(
+      `Invalid ${clause} expression: unbalanced parentheses`,
+    );
+  }
+
+  for (const pattern of POLICY_RESTRICTED_PATTERNS) {
+    if (pattern.test(withoutCommentsOrStrings)) {
+      throw new BadRequestException(
+        `Invalid ${clause} expression: contains restricted SQL operation`,
+      );
+    }
+  }
+
+  return expr;
+}
+
 @Injectable()
 export class DatabaseService {
   constructor(private readonly prisma: PrismaService) {}
@@ -2112,7 +2168,7 @@ export class DatabaseService {
           'An INSERT policy requires a WITH CHECK expression',
         );
       }
-      withCheckSql = ` WITH CHECK (${expr})`;
+      withCheckSql = ` WITH CHECK (${validatePolicyExpression(expr, 'WITH CHECK')})`;
     } else if (cmd === 'SELECT' || cmd === 'DELETE') {
       const expr = dto.using?.trim();
       if (!expr) {
@@ -2120,14 +2176,14 @@ export class DatabaseService {
           `A ${cmd} policy requires a USING expression`,
         );
       }
-      usingSql = ` USING (${expr})`;
+      usingSql = ` USING (${validatePolicyExpression(expr, 'USING')})`;
     } else {
       // ALL or UPDATE
       if (dto.using?.trim()) {
-        usingSql = ` USING (${dto.using.trim()})`;
+        usingSql = ` USING (${validatePolicyExpression(dto.using, 'USING')})`;
       }
       if (dto.withCheck?.trim()) {
-        withCheckSql = ` WITH CHECK (${dto.withCheck.trim()})`;
+        withCheckSql = ` WITH CHECK (${validatePolicyExpression(dto.withCheck, 'WITH CHECK')})`;
       }
       if (!usingSql && !withCheckSql) {
         throw new BadRequestException(
