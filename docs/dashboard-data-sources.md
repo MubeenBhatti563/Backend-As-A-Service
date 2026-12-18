@@ -10,10 +10,10 @@ Mock fallbacks are not used in the dashboard.
 | Account activity         | `GET /project/activity`                                | Reads persisted activity logs. Empty means no activity is recorded.                                                                                                                                      |
 | Account plan and usage   | `GET /plan/my-plan`                                    | Values are from current-period usage records.                                                                                                                                                            |
 | Public plan descriptions | `GET /plan/plans`                                      | Prices and limits are read from plan rows.                                                                                                                                                               |
-| Project overview         | `GET /project/:id/overview`                            | Reads the last seven daily telemetry records; chart points are persisted counts and storage snapshots. Service-health telemetry and active-user counts are unavailable and omitted/reported unavailable. |
+| Project overview         | `GET /project/:id/overview`                            | Reads the last seven daily telemetry records, active tenant-user session counts (`project_user_refresh_tokens`), and live component health probes (PostgreSQL, Tenant Schema, Redis, and S3/MinIO object storage). |
 | Project usage            | `GET /project/:id/usage`                               | Owner-checked monthly project usage, current plan quotas, and daily API request records for `/dashboard/projects/:id/usage`. File bytes update as storage files are uploaded/deleted; realtime usage is not tracked yet. |
 | Project settings & keys  | `/project/:id/settings`, `/project/:id`, `/project/:id/api-keys*`, `/project/:id/env-vars*`, `/project/:id/{pause,resume,reset-database}` | Owner-checked General Settings, API Credentials (`anon`/`service` key prefixes, creation, regeneration, revocation), AES-256-GCM encrypted secret environment variables, and Danger Zone project lifecycle controls (pause/resume, database reset, project + schema + MinIO object deletion). |
-| Project-user Authentication | `/client/:projectId/auth/{signup,signin,refresh,logout,user}` | Client auth requires a project anon key, hashes passwords with Argon2id, issues project-scoped 15-minute JWTs, and stores only SHA-256 hashes of rotating 30-day refresh tokens. User email verification and password recovery are not implemented. The dashboard Auth management page remains a preview. |
+| Project-user Authentication | `/client/:projectId/auth/{signup,signin,refresh,logout,resend-verification,forgot-password,user}`, `/client/:projectId/auth-recovery/{verify-email,reset-password}` | Client auth requires a project anon key, hashes passwords with Argon2id, issues project-scoped 15-minute JWTs, and stores only SHA-256 hashes of rotating 30-day refresh tokens. End-user email verification, password recovery (backed by BullMQ email jobs and `/auth/project-verify-email` / `/auth/project-reset-password`), and the dashboard Auth management UI are implemented. |
 | API Endpoints             | `GET/POST/PATCH/DELETE /client/:projectId/data/:tableName` | The tenant REST gateway authenticates `x-api-key`, optionally validates a project-user Bearer JWT, binds both credentials to the route project, applies anon/authenticated RLS or service-role bypass, and counts successful requests in daily project telemetry. The dashboard lists real tables and URLs; its tester accepts anon (`pk_live_`) keys only, omits dashboard cookies, and keeps entered keys in memory. |
 | Project API reference     | `GET /project/:id/database`                              | Generates examples using the project's API base URL, project ID, and current table names. Documents CRUD filters, anon-key authentication, and RLS limitations; service keys are explicitly server-only. |
 | Project storage           | `/project/:id/storage/{settings,buckets,...}`; `GET /storage/public/:bucketId/:fileId` | Owner-checked project settings and bucket/file APIs backed by PostgreSQL metadata and S3-compatible object storage. Buckets default to private; public buckets allow unauthenticated reads through the API, while writes remain authenticated. Uploads are limited to 50 MiB. |
@@ -41,11 +41,11 @@ for diagnostics. Row counts are exact on database table views; this can cost
 more than catalog estimates for large tables, so pagination endpoints should
 be preferred over frequent full overview refreshes.
 
-Historical API request graphs use daily telemetry snapshots. Active-user counts,
-storage-provider health, and invoices have no backing events/tables yet; the UI
-must not present generated values as live telemetry. Account profile and notification preferences are
-stored on the authenticated platform-user record and exposed through the
-authenticated `/auth/profile` and `/auth/preferences` endpoints.
+Historical API request graphs use daily telemetry snapshots. Invoices have no
+backing events/tables yet; the UI must not present generated values as live
+telemetry. Account profile and notification preferences are stored on the
+authenticated platform-user record and exposed through the authenticated
+`/auth/profile` and `/auth/preferences` endpoints.
 
 ## Daily project usage collection
 
