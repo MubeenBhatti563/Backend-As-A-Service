@@ -3,10 +3,13 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { RedisService } from '../../infra/redis/redis.service';
+import { S3ObjectStore } from '../../infra/storage/s3-object.store';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { DB_JOBS, DB_QUEUE } from '../../workers/db-workers/db.constants';
 import { CreateNewTenant } from '../../workers/db-workers/db.interfaces';
@@ -20,6 +23,8 @@ export class ProjectService {
   constructor(
     private readonly prismaService: PrismaService,
     @InjectQueue(DB_QUEUE) private readonly dbQueue: Queue,
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly objectStore?: S3ObjectStore,
   ) {}
 
   private hashToken(rawToken: string): string {
@@ -393,6 +398,79 @@ export class ProjectService {
       };
     }
 
+    const [activeSessions, dbHealthy, redisHealthy, storageHealthy] =
+      await Promise.all([
+        this.prismaService.projectUserRefreshToken
+          ?.findMany({
+            where: {
+              projectId,
+              revokedAt: null,
+              expiresAt: { gt: now },
+            },
+            distinct: ['userId'],
+            select: { userId: true },
+          })
+          .catch(() => []) ?? Promise.resolve([]),
+        this.prismaService.$queryRawUnsafe
+          ? this.prismaService
+              .$queryRawUnsafe('SELECT 1')
+              .then(() => true)
+              .catch(() => false)
+          : Promise.resolve(false),
+        this.redisService
+          ? this.redisService
+              .getClient()
+              .ping()
+              .then((res) => res === 'PONG')
+              .catch(() => false)
+          : Promise.resolve<boolean | null>(null),
+        this.objectStore
+          ? this.objectStore.checkHealth(1500).catch(() => false)
+          : Promise.resolve<boolean | null>(null),
+      ]);
+
+    const schemaStatus: 'operational' | 'degraded' =
+      project.status === 'ACTIVE' ? 'operational' : 'degraded';
+
+    const health: Array<{
+      id: string;
+      name: string;
+      status: 'operational' | 'degraded' | 'down';
+    }> = [
+      {
+        id: 'postgres',
+        name: 'PostgreSQL Database',
+        status: dbHealthy ? 'operational' : 'down',
+      },
+      {
+        id: 'tenant-schema',
+        name: 'Tenant Schema',
+        status: schemaStatus,
+      },
+      ...(redisHealthy !== null
+        ? [
+            {
+              id: 'redis',
+              name: 'Redis Cache & Queues',
+              status: (redisHealthy ? 'operational' : 'down') as
+                | 'operational'
+                | 'down',
+            },
+          ]
+        : []),
+      ...(storageHealthy !== null
+        ? [
+            {
+              id: 'storage',
+              name: 'Object Storage (S3/MinIO)',
+              status: (storageHealthy ? 'operational' : 'down') as
+                | 'operational'
+                | 'down',
+            },
+          ]
+        : []),
+    ];
+
     return presentProjectOverview({
       project,
       projects: allProjects,
@@ -400,6 +478,8 @@ export class ProjectService {
       usage,
       activityLogs,
       dailyUsage,
+      activeUsersCount: activeSessions.length,
+      health,
       now,
     });
   }

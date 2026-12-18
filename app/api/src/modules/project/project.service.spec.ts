@@ -539,7 +539,16 @@ describe('ProjectService', () => {
       expect(result.charts).toHaveLength(2);
       expect(prismaMock.projectUsageDaily.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ projectId }) }));
       expect(result.activity).toHaveLength(1);
-      expect(result.health).toEqual([]);
+      expect(result.health).toEqual([
+        { id: 'postgres', name: 'PostgreSQL Database', status: 'down' },
+        { id: 'tenant-schema', name: 'Tenant Schema', status: 'operational' },
+      ]);
+      expect(result.stats.find((s) => s.key === 'users')).toEqual({
+        key: 'users',
+        label: 'Active Users',
+        value: '0',
+        change: 'Active sessions',
+      });
     });
 
     it('should throw NotFoundException if project not found', async () => {

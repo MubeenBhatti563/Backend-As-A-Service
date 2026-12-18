@@ -22,6 +22,12 @@ export interface ProjectOverviewPresenterParams {
     createdAt: Date;
   }>;
   dailyUsage: Array<{ day: Date; apiRequests: bigint; dbBytes: bigint }>;
+  activeUsersCount?: number;
+  health?: Array<{
+    id: string;
+    name: string;
+    status: 'operational' | 'degraded' | 'down';
+  }>;
   now?: Date;
 }
 
@@ -62,6 +68,8 @@ export function presentProjectOverview({
   usage,
   activityLogs,
   dailyUsage,
+  activeUsersCount = 0,
+  health = [],
   now = new Date(),
 }: ProjectOverviewPresenterParams) {
   const regionInfo = REGION_LABELS[project.deploymentRegion] ?? {
@@ -98,6 +106,12 @@ export function presentProjectOverview({
       label: 'Storage Usage',
       value: storageFormatted,
       change: 'Current period',
+    },
+    {
+      key: 'users',
+      label: 'Active Users',
+      value: activeUsersCount.toLocaleString(),
+      change: 'Active sessions',
     },
   ];
 
@@ -148,10 +162,6 @@ export function presentProjectOverview({
     detail: log.projectName ?? project.schemaName,
     time: timeAgo(log.createdAt, now),
   }));
-
-  // The API has no health probe records. Never infer component health from a
-  // project's lifecycle status; the UI renders an explicit unavailable state.
-  const health: [] = [];
 
   return {
     project: {

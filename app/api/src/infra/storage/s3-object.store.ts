@@ -160,6 +160,17 @@ export class S3ObjectStore implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async checkHealth(timeoutMs = 1500): Promise<boolean> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   onModuleDestroy() {
     this.client.destroy();
   }
