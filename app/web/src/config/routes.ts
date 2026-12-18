@@ -38,10 +38,10 @@ export const ROUTES = {
   pricing: anchor(SECTION_IDS.pricing),
 
   /* docs */
-  docs: anchor(SECTION_IDS.examples), // → "/docs"
-  sdkReference: anchor(SECTION_IDS.examples), // → "/docs/sdk"
-  apiSpecs: NOT_BUILT_YET, // → "/docs/api"
-  status: NOT_BUILT_YET, // → "/status"
+  docs: anchor(SECTION_IDS.examples),
+  sdkReference: anchor(SECTION_IDS.examples),
+  apiSpecs: `${(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000/api/v1").replace(/\/$/, "")}/docs`,
+  status: "/dashboard/projects",
 
   /* auth / conversion */
   signIn: "/auth/login",
@@ -68,11 +68,11 @@ export const ROUTES = {
   upgrade: "/upgrade",
 } as const;
 
-/** Third-party links. Replace the placeholders with the real URLs. */
+/** External links for repository and community channels. */
 export const EXTERNAL_LINKS = {
-  github: NOT_BUILT_YET, // → "https://github.com/<org>"
-  twitter: NOT_BUILT_YET, // → "https://twitter.com/<handle>"
-  x: NOT_BUILT_YET, // → "https://x.com/<handle>"
+  github: "https://github.com/MubeenBhatti563/Backend-As-A-Service",
+  twitter: "https://github.com/MubeenBhatti563/Backend-As-A-Service",
+  x: "https://github.com/MubeenBhatti563/Backend-As-A-Service",
 } as const;
 
 // Every link used by the account screens lives here – change a route in one place.

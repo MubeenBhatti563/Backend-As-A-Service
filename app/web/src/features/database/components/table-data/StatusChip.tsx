@@ -11,7 +11,7 @@ const TONES: Record<ChipTone, { bg: string; color: string }> = {
   muted: { bg: "statusBackground.primary", color: "text.disabled" },
 };
 
-/** Mock value -> tone mapping. Replace with real enums once the data is wired. */
+/** Common status/role label -> tone mapping for table cell badges. */
 const VALUE_TONES: Record<string, ChipTone> = {
   Active: "success",
   Published: "success",

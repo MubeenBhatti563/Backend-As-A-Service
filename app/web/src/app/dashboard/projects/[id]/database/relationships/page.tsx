@@ -6,7 +6,6 @@ import {
   RelationshipsView,
   getDatabaseOverview,
   getDatabaseRelationships,
-  getRelationshipsData,
 } from "@/features/database";
 
 interface PageProps {
@@ -17,12 +16,15 @@ export const metadata: Metadata = { title: "Database Relationships" };
 
 export default async function RelationshipsPage({ params }: PageProps) {
   const { id } = await params;
-  const [realRelationships, overview] = await Promise.all([
-    getDatabaseRelationships(id).catch(() => null),
+  const [relationships, overview] = await Promise.all([
+    getDatabaseRelationships(id),
     getDatabaseOverview(id).catch(() => null),
   ]);
 
-  const data = realRelationships ?? (await getRelationshipsData(id));
+  const data = relationships ?? {
+    tables: [],
+    relations: [],
+  };
 
   const stats = overview?.stats ?? {
     size: "0 B",

@@ -2,7 +2,6 @@ export * from "./types";
 export * from "./constants";
 export * from "./api";
 export * from "./er-types";
-export * from "./relationships-mock-data";
 
 // Shared common database components
 export * from "./components/DatabaseHeader";
