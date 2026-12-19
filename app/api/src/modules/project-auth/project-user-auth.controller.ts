@@ -58,6 +58,7 @@ export class ProjectUserAuthController {
   }
 
   @Post('logout')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   logout(@Req() request: FastifyRequest, @Body() dto: ProjectUserLogoutDto) {
     return this.auth.logout(getContext(request), dto.refreshToken);

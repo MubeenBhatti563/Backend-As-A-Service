@@ -156,6 +156,16 @@ export class ProjectUserAuthService {
       user?.password_hash ?? DUMMY_PASSWORD_HASH,
     );
     if (!user || user.is_disabled || !user.password_hash || !valid) {
+      await this.recordAuthEvent(
+        context.projectId,
+        user?.id ?? null,
+        'user.sign_in_failed',
+        {
+          reason: user?.is_disabled
+            ? 'account_disabled'
+            : 'invalid_credentials',
+        },
+      );
       throw new UnauthorizedException('Email or password is incorrect');
     }
     if (await this.requiresEmailVerification(context.projectId)) {
@@ -612,9 +622,15 @@ export class ProjectUserAuthService {
     projectId: string,
     userId: string | null,
     eventType: string,
+    metadata?: Record<string, string | boolean>,
   ) {
     return this.prisma.projectUserAuthEvent.create({
-      data: { projectId, userId, eventType },
+      data: {
+        projectId,
+        userId,
+        eventType,
+        ...(metadata ? { metadata } : {}),
+      },
     });
   }
 

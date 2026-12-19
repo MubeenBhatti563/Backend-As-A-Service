@@ -340,6 +340,14 @@ describe('ProjectUserAuthService', () => {
 
     expect(tokenService.issueAccessToken).not.toHaveBeenCalled();
     expect(prisma.projectUserRefreshToken.create).not.toHaveBeenCalled();
+    expect(prisma.projectUserAuthEvent.create).toHaveBeenCalledWith({
+      data: {
+        projectId,
+        userId,
+        eventType: 'user.sign_in_failed',
+        metadata: { reason: 'invalid_credentials' },
+      },
+    });
   });
 
   it('rotates refresh tokens and stores only their hash', async () => {
