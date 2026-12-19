@@ -1,3 +1,5 @@
+import { ProjectTableQuery } from "./data-query.js";
+
 export interface ProjectAuthUser {
   id: string;
   email: string;
@@ -95,21 +97,39 @@ export class ProjectAuthClient {
   }
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return this.readData<T>(await this.requestResponse(path, init));
+  }
+
+  async requestBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+    const response = await this.requestResponse(path, init);
+    if (!response.ok) {
+      await this.readData<never>(response);
+      throw new ProjectAuthClientError(
+        `BaaS API request failed (${response.status})`,
+        response.status,
+      );
+    }
+    return response.blob();
+  }
+
+  from<T = Record<string, unknown>>(tableName: string) {
+    return new ProjectTableQuery<T>(this, tableName);
+  }
+
+  private async requestResponse(path: string, init: RequestInit) {
     await this.refreshIfExpiring();
     const attemptedToken = this.accessToken;
     const attemptedLineage = this.sessionLineage;
     const response = await this.sendRequest(path, init, attemptedToken);
     if (response.status !== 401 || !attemptedToken) {
-      return this.readData<T>(response);
+      return response;
     }
     if (attemptedLineage !== this.sessionLineage) {
-      return this.readData<T>(response);
+      return response;
     }
 
     await this.refreshAfterUnauthorized(attemptedToken);
-    return this.readData<T>(
-      await this.sendRequest(path, init, this.accessToken),
-    );
+    return this.sendRequest(path, init, this.accessToken);
   }
 
   async logout(): Promise<void> {
@@ -247,3 +267,21 @@ export class ProjectAuthClient {
 export function createProjectAuthClient(options: ProjectAuthOptions) {
   return new ProjectAuthClient(options);
 }
+
+export {
+  ProjectTableQuery,
+  type ProjectDataFilter,
+  type ProjectDataFilterOperator,
+  type ProjectDataFilterValue,
+  type ProjectDataPagination,
+  type ProjectDataResult,
+} from "./data-query.js";
+export {
+  createStorageClient,
+  ProjectStorageBucket,
+  ProjectStorageClient,
+  type ProjectStorageFile,
+  type ProjectStorageFilePage,
+  type ProjectStorageListOptions,
+  type ProjectStorageOptions,
+} from "./storage-client.js";

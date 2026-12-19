@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -12,6 +13,8 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { GetUser } from '../auth/decorators/get-user.decorator';
@@ -21,7 +24,43 @@ import { BypassTransform } from '../../common/decorators/bypass-transform.decora
 import { Public } from '../auth/decorators/public.decorator';
 import { CreateBucketDto } from './dto/create-bucket.dto';
 import { StorageService } from './storage.service';
-import { contentDisposition, safeContentType } from './utils/storage-response.utils';
+import {
+  contentDisposition,
+  safeContentType,
+} from './utils/storage-response.utils';
+import { ApiKeyGuard } from '../project/guards/api-key.guard';
+
+function parseFileListOptions(cursor?: string, limit?: string, query?: string) {
+  const parsedLimit = limit === undefined ? undefined : Number(limit);
+  if (
+    parsedLimit !== undefined &&
+    (!Number.isInteger(parsedLimit) || parsedLimit < 1)
+  ) {
+    throw new BadRequestException('limit must be a positive integer');
+  }
+  if (cursor && !/^[0-9a-f-]{36}$/i.test(cursor)) {
+    throw new BadRequestException('cursor is invalid');
+  }
+  if (query && query.length > 100) {
+    throw new BadRequestException('q cannot exceed 100 characters');
+  }
+  return { cursor, limit: parsedLimit, query };
+}
+
+function getProjectUserId(request: FastifyRequest) {
+  const context = request.apiKeyContext;
+  if (context?.role !== 'authenticated' || !context.userId) {
+    throw new UnauthorizedException(
+      'A signed-in project user is required for storage operations',
+    );
+  }
+  if (context.apiKeyRole !== 'anon') {
+    throw new ForbiddenException(
+      'Storage operations require the project anon key and a signed-in user',
+    );
+  }
+  return context.userId;
+}
 
 @Controller('project/:projectId/storage')
 export class StorageController {
@@ -95,23 +134,8 @@ export class StorageController {
     @Query('limit') limit?: string,
     @Query('q') query?: string,
   ) {
-    const parsedLimit = limit === undefined ? undefined : Number(limit);
-    if (
-      parsedLimit !== undefined &&
-      (!Number.isInteger(parsedLimit) || parsedLimit < 1)
-    ) {
-      throw new BadRequestException('limit must be a positive integer');
-    }
-    if (cursor && !/^[0-9a-f-]{36}$/i.test(cursor)) {
-      throw new BadRequestException('cursor is invalid');
-    }
-    if (query && query.length > 100) {
-      throw new BadRequestException('q cannot exceed 100 characters');
-    }
     return this.storageService.listFiles(projectId, userId, bucketId, {
-      cursor,
-      limit: parsedLimit,
-      query,
+      ...parseFileListOptions(cursor, limit, query),
     });
   }
 
@@ -163,6 +187,90 @@ export class StorageController {
     @GetUser('userId') userId: string,
   ) {
     return this.storageService.deleteFile(projectId, userId, bucketId, fileId);
+  }
+}
+
+@Controller('client/:projectId/storage')
+@Public()
+@UseGuards(ApiKeyGuard)
+export class ClientStorageController {
+  constructor(private readonly storageService: StorageService) {}
+
+  @Get('buckets/:bucketId/files')
+  listFiles(
+    @Param('projectId') projectId: string,
+    @Param('bucketId') bucketId: string,
+    @Req() request: FastifyRequest,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+    @Query('q') query?: string,
+  ) {
+    return this.storageService.listProjectUserFiles(
+      projectId,
+      getProjectUserId(request),
+      bucketId,
+      parseFileListOptions(cursor, limit, query),
+    );
+  }
+
+  @Post('buckets/:bucketId/files')
+  @HttpCode(HttpStatus.CREATED)
+  async uploadFile(
+    @Param('projectId') projectId: string,
+    @Param('bucketId') bucketId: string,
+    @Req() request: FastifyRequest,
+  ) {
+    const userId = getProjectUserId(request);
+    const file = await request.file();
+    if (!file) throw new BadRequestException('A file must be attached');
+    return this.storageService.uploadProjectUserFile(
+      projectId,
+      userId,
+      bucketId,
+      file,
+    );
+  }
+
+  @Get('buckets/:bucketId/files/:fileId/download')
+  @BypassTransform()
+  async downloadFile(
+    @Param('projectId') projectId: string,
+    @Param('bucketId') bucketId: string,
+    @Param('fileId') fileId: string,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const file = await this.storageService.getProjectUserFileForDownload(
+      projectId,
+      getProjectUserId(request),
+      bucketId,
+      fileId,
+    );
+    return reply
+      .type(safeContentType(file.contentType))
+      .header(
+        'Content-Disposition',
+        contentDisposition('attachment', file.fileName),
+      )
+      .header('Content-Length', file.size)
+      .header('Cache-Control', 'private, no-store')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(file.body);
+  }
+
+  @Delete('buckets/:bucketId/files/:fileId')
+  deleteFile(
+    @Param('projectId') projectId: string,
+    @Param('bucketId') bucketId: string,
+    @Param('fileId') fileId: string,
+    @Req() request: FastifyRequest,
+  ) {
+    return this.storageService.deleteProjectUserFile(
+      projectId,
+      getProjectUserId(request),
+      bucketId,
+      fileId,
+    );
   }
 }
 

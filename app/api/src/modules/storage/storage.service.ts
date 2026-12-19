@@ -46,6 +46,14 @@ export class StorageService {
     return bucket;
   }
 
+  private async getProjectBucket(projectId: string, bucketId: string) {
+    const bucket = await this.prisma.storageBucket.findFirst({
+      where: { id: bucketId, projectId },
+    });
+    if (!bucket) throw new NotFoundException('Storage bucket not found');
+    return bucket;
+  }
+
   private presentBucket(
     bucket: StorageBucket,
     fileCount: number,
@@ -198,6 +206,24 @@ export class StorageService {
     options: { cursor?: string; limit?: number; query?: string },
   ) {
     await this.getBucket(projectId, userId, bucketId);
+    return this.listBucketFiles(bucketId, options);
+  }
+
+  async listProjectUserFiles(
+    projectId: string,
+    userId: string,
+    bucketId: string,
+    options: { cursor?: string; limit?: number; query?: string },
+  ) {
+    await this.getProjectBucket(projectId, bucketId);
+    return this.listBucketFiles(bucketId, options, userId);
+  }
+
+  private async listBucketFiles(
+    bucketId: string,
+    options: { cursor?: string; limit?: number; query?: string },
+    uploadedBy?: string,
+  ) {
     const limit = Math.min(
       Math.max(options.limit ?? DEFAULT_PAGE_SIZE, 1),
       MAX_PAGE_SIZE,
@@ -205,6 +231,7 @@ export class StorageService {
     const query = options.query?.trim();
     const where: Prisma.StorageObjectWhereInput = {
       bucketId,
+      ...(uploadedBy ? { uploadedBy } : {}),
       ...(query ? { fileName: { contains: query, mode: 'insensitive' } } : {}),
     };
     const rows = await this.prisma.storageObject.findMany({
@@ -240,6 +267,25 @@ export class StorageService {
     file: MultipartFile,
   ) {
     const bucket = await this.getBucket(projectId, userId, bucketId);
+    return this.uploadFileToBucket(projectId, userId, bucket, file);
+  }
+
+  async uploadProjectUserFile(
+    projectId: string,
+    userId: string,
+    bucketId: string,
+    file: MultipartFile,
+  ) {
+    const bucket = await this.getProjectBucket(projectId, bucketId);
+    return this.uploadFileToBucket(projectId, userId, bucket, file);
+  }
+
+  private async uploadFileToBucket(
+    projectId: string,
+    userId: string,
+    bucket: StorageBucket,
+    file: MultipartFile,
+  ) {
     const fileName = this.sanitizeFileName(file.filename);
     const contentType =
       file.mimetype.length <= 255 &&
@@ -248,7 +294,7 @@ export class StorageService {
         : 'application/octet-stream';
 
     const objectId = randomUUID();
-    const objectKey = `${projectId}/${bucketId}/${objectId}`;
+    const objectKey = `${projectId}/${bucket.id}/${objectId}`;
 
     let uploaded: { size: number; etag: string | null };
     try {
@@ -336,8 +382,30 @@ export class StorageService {
     fileId: string,
   ) {
     await this.getBucket(projectId, userId, bucketId);
+    return this.getStoredFile(bucketId, fileId);
+  }
+
+  async getProjectUserFileForDownload(
+    projectId: string,
+    userId: string,
+    bucketId: string,
+    fileId: string,
+  ) {
+    await this.getProjectBucket(projectId, bucketId);
+    return this.getStoredFile(bucketId, fileId, userId);
+  }
+
+  private async getStoredFile(
+    bucketId: string,
+    fileId: string,
+    uploadedBy?: string,
+  ) {
     const file = await this.prisma.storageObject.findFirst({
-      where: { id: fileId, bucketId },
+      where: {
+        id: fileId,
+        bucketId,
+        ...(uploadedBy ? { uploadedBy } : {}),
+      },
     });
     if (!file) throw new NotFoundException('File not found');
 
@@ -380,10 +448,32 @@ export class StorageService {
     fileId: string,
   ) {
     await this.getBucket(projectId, userId, bucketId);
-    const file = await this.prisma.storageObject.findFirst({
-      where: { id: fileId, bucketId },
-    });
+    return this.deleteStoredFile(projectId, bucketId, fileId);
+  }
 
+  async deleteProjectUserFile(
+    projectId: string,
+    userId: string,
+    bucketId: string,
+    fileId: string,
+  ) {
+    await this.getProjectBucket(projectId, bucketId);
+    return this.deleteStoredFile(projectId, bucketId, fileId, userId);
+  }
+
+  private async deleteStoredFile(
+    projectId: string,
+    bucketId: string,
+    fileId: string,
+    uploadedBy?: string,
+  ) {
+    const file = await this.prisma.storageObject.findFirst({
+      where: {
+        id: fileId,
+        bucketId,
+        ...(uploadedBy ? { uploadedBy } : {}),
+      },
+    });
     if (!file) throw new NotFoundException('File not found');
 
     await this.objectStore.delete(file.objectKey);

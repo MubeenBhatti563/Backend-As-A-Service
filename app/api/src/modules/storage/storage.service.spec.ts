@@ -279,4 +279,45 @@ describe('StorageService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(objectStore.download).not.toHaveBeenCalled();
   });
+
+  it('only lists the signed-in project user files in a project bucket', async () => {
+    prisma.storageBucket.findFirst.mockResolvedValue({
+      id: 'bucket-1',
+      projectId: 'project-1',
+    });
+    prisma.storageObject.findMany.mockResolvedValue([]);
+
+    await service.listProjectUserFiles('project-1', 'user-1', 'bucket-1', {});
+
+    expect(prisma.storageObject.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bucketId: 'bucket-1', uploadedBy: 'user-1' },
+      }),
+    );
+  });
+
+  it('does not download another project user file', async () => {
+    prisma.storageBucket.findFirst.mockResolvedValue({
+      id: 'bucket-1',
+      projectId: 'project-1',
+    });
+    prisma.storageObject.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.getProjectUserFileForDownload(
+        'project-1',
+        'user-1',
+        'bucket-1',
+        'file-owned-by-another-user',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.storageObject.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'file-owned-by-another-user',
+        bucketId: 'bucket-1',
+        uploadedBy: 'user-1',
+      },
+    });
+    expect(objectStore.download).not.toHaveBeenCalled();
+  });
 });
