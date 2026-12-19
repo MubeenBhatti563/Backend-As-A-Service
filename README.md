@@ -18,13 +18,13 @@ A full-stack Backend-as-a-Service platform monorepo. It provides a NestJS API fo
 ```
 .
 ├── app/
-│   ├── api/          # NestJS backend (auth, projects, plans, workers, infra)
+│   ├── api/          # NestJS backend (auth, project, project-auth, database, storage, plan, workers, infra)
 │   │   ├── prisma/   # Schema, migrations, seed script
 │   │   └── src/
-│   │       ├── common/    # Response interceptors, exception filters
-│   │       ├── infra/     # Prisma, Redis, Email (Resend) services
-│   │       ├── modules/   # auth, project, plan feature modules
-│   │       └── workers/   # BullMQ email processors
+│   │       ├── common/    # Decorators, filters, interceptors, interfaces, validators, shared utils
+│   │       ├── infra/     # Prisma, Redis, Email (Resend), Storage (S3/MinIO) adapters
+│   │       ├── modules/   # auth, project, project-auth, database, storage, plan feature modules
+│   │       └── workers/   # BullMQ database provisioning & email processors
 │   └── web/          # Next.js frontend
 │       └── src/
 │           ├── app/          # Routes: landing page, /auth, /dashboard, /upgrade
