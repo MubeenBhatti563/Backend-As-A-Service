@@ -340,6 +340,9 @@ importers:
 
   app/web:
     dependencies:
+      '@baas/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@baas/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -422,6 +425,12 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(jiti@2.7.0)(terser@5.51.2))
+
+  packages/client:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
 
   packages/crypto-utils:
     devDependencies:

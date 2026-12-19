@@ -1,0 +1,25 @@
+{
+  "name": "@baas/client",
+  "version": "1.0.0",
+  "description": "Browser-safe client utilities for the BaaS API",
+  "type": "module",
+  "private": true,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

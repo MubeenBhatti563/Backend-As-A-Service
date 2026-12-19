@@ -63,7 +63,10 @@ jobs:
         run: pnpm lint
 
       - name: Build shared packages
-        run: pnpm --filter @baas/types build && pnpm --filter @baas/crypto-utils build
+        run: pnpm --filter @baas/types build && pnpm --filter @baas/crypto-utils build && pnpm --filter @baas/client build
+
+      - name: Test shared client package
+        run: pnpm --filter @baas/client test
 
       - name: Deploy Prisma Migrations
         run: pnpm --dir app/api exec prisma migrate deploy

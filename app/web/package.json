@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@baas/client": "workspace:*",
     "@baas/types": "workspace:*",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
