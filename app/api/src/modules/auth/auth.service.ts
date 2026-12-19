@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import * as argon2 from 'argon2';
-import { RegisterDto } from './dtos/register.dto';
-import { LoginDto } from './dtos/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
 import { SessionDeviceType } from './types/auth.types';
 import { RedisService } from '../../infra/redis/redis.service';
 import { EmailService } from '../../infra/email/email.service';

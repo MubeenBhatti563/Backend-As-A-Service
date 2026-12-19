@@ -21,7 +21,7 @@ import { BypassTransform } from '../../common/decorators/bypass-transform.decora
 import { Public } from '../auth/decorators/public.decorator';
 import { CreateBucketDto } from './dto/create-bucket.dto';
 import { StorageService } from './storage.service';
-import { contentDisposition, safeContentType } from './storage-response.utils';
+import { contentDisposition, safeContentType } from './utils/storage-response.utils';
 
 @Controller('project/:projectId/storage')
 export class StorageController {

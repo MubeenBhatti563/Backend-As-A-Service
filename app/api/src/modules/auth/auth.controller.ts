@@ -14,13 +14,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { RegisterDto } from './dtos/register.dto';
+import { RegisterDto } from './dto/register.dto';
 import {
   AuthService,
   REMEMBER_ME_TTL_MS,
   SHORT_SESSION_TTL_MS,
 } from './auth.service';
-import { LoginDto } from './dtos/login.dto';
+import { LoginDto } from './dto/login.dto';
 import { Public } from './decorators/public.decorator';
 import type { SessionDeviceType } from './types/auth.types';
 import { UAParser } from 'ua-parser-js';
@@ -29,12 +29,12 @@ import {
   ResendVerificationDto,
   ResetPasswordDto,
   VerifyEmailDto,
-} from './dtos/resend-verification.dto';
+} from './dto/resend-verification.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { ThrottlerMessage } from './decorators/throttler.decorator';
 import { ResponseMessage } from '../../common';
-import { ChangePasswordDto } from './dtos/change-password.dto';
-import { UpdatePreferencesDto, UpdateProfileDto } from './dtos/update-account-settings.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdatePreferencesDto, UpdateProfileDto } from './dto/update-account-settings.dto';
 
 declare module 'fastify' {
   interface Session {
