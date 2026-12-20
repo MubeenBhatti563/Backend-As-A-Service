@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from '../../infra/prisma/prisma.service';
 import type { ApiKeyContext } from './api-key-context';
 import { ClientDataService } from './client-data.service';
@@ -177,6 +177,33 @@ describe('ClientDataService', () => {
     await expect(
       service.insert(context, 'records', { password_hash: 'nope' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('maps PostgreSQL RLS insert denials to forbidden instead of internal errors', async () => {
+    const rlsError = Object.assign(new Error('Raw query failed'), {
+      code: 'P2010',
+      meta: {
+        code: '42501',
+        message:
+          'new row violates row-level security policy for table "records"',
+      },
+    });
+    tx.$queryRawUnsafe.mockImplementation((sql: string) => {
+      if (sql.includes('owner_role.rolname')) {
+        return Promise.resolve([{ rolname: 'role_proj_abc' }]);
+      }
+      if (sql.includes('FROM pg_attribute')) {
+        return Promise.resolve(columns);
+      }
+      if (sql.includes('INSERT INTO')) {
+        return Promise.reject(rlsError);
+      }
+      return Promise.resolve([]);
+    });
+
+    await expect(
+      service.insert(context, 'records', { name: 'Blocked row' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('updates by parameterized filters and does not permit primary key edits', async () => {

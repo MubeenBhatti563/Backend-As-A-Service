@@ -7,7 +7,6 @@ import {
   RequestTimeoutException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { Prisma as PrismaNamespace } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import type { ApiKeyContext } from './api-key-context';
 import {
@@ -63,15 +62,36 @@ function parseFilters(raw: string | undefined): Filter[] {
   return parsed.data as Filter[];
 }
 
-function postgresErrorCode(error: unknown): string | undefined {
-  if (
-    error instanceof PrismaNamespace.PrismaClientKnownRequestError &&
-    error.code === 'P2010' &&
-    typeof error.meta?.code === 'string'
-  ) {
-    return error.meta.code;
+function postgresErrorCode(error: unknown, depth = 0): string | undefined {
+  if (!error || typeof error !== 'object' || depth > 3) return undefined;
+  const record = error as Record<string, unknown>;
+  const meta =
+    record.meta && typeof record.meta === 'object'
+      ? (record.meta as Record<string, unknown>)
+      : undefined;
+  const candidates = [
+    meta?.code,
+    meta?.sqlState,
+    meta?.sqlstate,
+    record.sqlState,
+    record.sqlstate,
+    record.code,
+  ];
+  const code = candidates.find(
+    (candidate): candidate is string =>
+      typeof candidate === 'string' && /^[0-9A-Z]{5}$/.test(candidate),
+  );
+  if (code) return code;
+
+  const details = [record.message, meta?.message].filter(
+    (value): value is string => typeof value === 'string',
+  );
+  for (const detail of details) {
+    const match = /(?:Code|SQLSTATE)\s*[:=]\s*([0-9A-Z]{5})/i.exec(detail);
+    if (match?.[1]) return match[1];
   }
-  return undefined;
+
+  return postgresErrorCode(record.cause, depth + 1);
 }
 
 function throwClientSafeError(error: unknown): never {
